@@ -6,11 +6,33 @@ import { z } from 'zod'
 import { parseFeedItemInput, saveFeedItemShape } from '../items/input.js'
 import { saveFeedItem } from '../items/store.js'
 import { listTypes } from '../items/read.js'
+import { findDeleteMatches, trashItem, type DeleteTarget } from '../items/trash.js'
 import type { RateLimiter } from '../middleware/rateLimit.js'
 import { uiGuideText } from './guide.js'
 
 export const SERVER_INSTRUCTIONS =
-  'pigeon stores feed items for the owner. Always include a ui layout with every save_feed_item; call get_ui_guide once before building one. Use only URLs you actually visited; leave url out when there is none, and never invent one. Never invent prices or past prices; use PriceHistory for price history. Save each item once with save_feed_item; saving again with the same dedupeKey updates it.'
+  'pigeon stores feed items for the owner. Always include a ui layout with every save_feed_item; call get_ui_guide once before building one. Use only URLs you actually visited; leave url out when there is none, and never invent one. Never invent prices or past prices; use PriceHistory for price history. Save each item once with save_feed_item; saving again with the same dedupeKey updates it. Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash, where the owner can restore it.'
+
+const NO_MATCH = { status: 'no_match', message: 'No item matched; nothing was deleted.' }
+
+const deleteFeedItemShape = {
+  title: saveFeedItemShape.title
+    .optional()
+    .describe('The title the item was saved with. Case and extra spaces don’t matter.'),
+  type: saveFeedItemShape.type
+    .optional()
+    .describe('The item’s type, to narrow the match when the same title is used by several types.'),
+  day: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+    .optional()
+    .describe(
+      'The item’s day in Tokyo, YYYY-MM-DD (its publishedAt date, or the day it was first saved). Leave it out to match any day.'
+    ),
+  dedupeKey: saveFeedItemShape.dedupeKey.describe(
+    'The dedupeKey the item was saved with. When given, it alone picks the item.'
+  ),
+}
 
 export const MISSING_UI_HINT =
   'No layout sent; this item shows as plain text. Call get_ui_guide and save again with a ui.'
@@ -76,6 +98,56 @@ export function createPigeonMcpServer({
           ...(parsed.ui.status === 'invalid' && { uiIssues: parsed.ui.issues }),
           ...(parsed.ui.status === 'missing' && { hint: MISSING_UI_HINT }),
           url: `${frontendUrl}/items/${id}`,
+        })
+      )
+    })
+  )
+
+  server.registerTool(
+    'delete_feed_item',
+    {
+      description:
+        'Move one item to the Trash. Only use it when the owner asks you to delete an item. Name it by dedupeKey, or by title with an optional type and day (without a day it matches the title on any day). If nothing matches, nothing is deleted. If several items match, nothing is deleted and the matches are listed so you can ask again with type, day or dedupeKey. The owner can restore it from the Trash.',
+      inputSchema: z.object(deleteFeedItemShape),
+      annotations: { destructiveHint: true, idempotentHint: false },
+    },
+    limited(limiter, 'Failed to delete feed item', async (args) => {
+      let target: DeleteTarget
+      if (args.dedupeKey) target = { dedupeKey: args.dedupeKey }
+      else if (args.title) {
+        target = {
+          title: args.title,
+          ...(args.type && { type: args.type }),
+          ...(args.day && { day: args.day }),
+        }
+      } else return toolError('Give a title or a dedupeKey')
+      const matches = await findDeleteMatches(target)
+      if (matches.length > 1) {
+        return text(
+          JSON.stringify({
+            status: 'ambiguous',
+            message:
+              'Several items matched; nothing was deleted. Ask again with type, day or dedupeKey.',
+            matches: matches.map(({ title, type, day, dedupeKey }) => ({
+              title,
+              type,
+              day,
+              dedupeKey,
+            })),
+          })
+        )
+      }
+      const [match] = matches
+      if (!match || !(await trashItem(match.id, 'muse', now())))
+        return text(JSON.stringify(NO_MATCH))
+      return text(
+        JSON.stringify({
+          status: 'trashed',
+          id: match.id,
+          title: match.title,
+          type: match.type,
+          day: match.day,
+          note: 'Moved to the Trash; the owner can restore it from there.',
         })
       )
     })

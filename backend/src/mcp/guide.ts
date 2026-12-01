@@ -180,6 +180,7 @@ export function uiGuideText(existingTypes: string[]): string {
     `- Item types already in use: ${existingTypes.length > 0 ? existingTypes.join(', ') : '(none yet)'}. Reuse one when it fits; otherwise pick a short lowercase slug.`,
     '- Always send ui. If save_feed_item returns uiStatus "missing", call get_ui_guide and save again with the same dedupeKey and a ui.',
     '- If save_feed_item returns uiStatus "invalid", fix the listed issues and save again with the same dedupeKey.',
+    '- Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash, where the owner can restore it.',
     "- Don't start the layout with a Header that repeats the title; the page already shows it.",
     '- Don\'t add inline source lines like "（出典：…）"; pigeon lists content.sources on the page.',
     "- Don't repeat a tab's name as a heading inside it.",

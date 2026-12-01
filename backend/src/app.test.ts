@@ -56,6 +56,20 @@ describe('app', () => {
     expect(res.body).toEqual({ error: 'Invalid token' })
   })
 
+  it('/mcp delete_feed_item without a token is 401 and deletes nothing', async () => {
+    const res = await request(app())
+      .post('/mcp')
+      .set('Accept', 'application/json, text/event-stream')
+      .send({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'delete_feed_item', arguments: { title: 'X' } },
+      })
+    expect(res.status).toBe(401)
+    expect(trashItem).not.toHaveBeenCalled()
+  })
+
   it('/mcp with a wrong token is 401', async () => {
     const res = await request(app())
       .post('/mcp')
