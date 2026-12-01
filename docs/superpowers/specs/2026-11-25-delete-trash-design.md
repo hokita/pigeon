@@ -70,6 +70,9 @@ by Muse) must be recoverable.
 - **Re-save of a trashed item.** `saveFeedItem` deletes `trash/{id}` in its transaction. Since
   `items/{id}` doesn't exist, the save is a `created`: new `createdAt`, `unread: true`, products and
   type count written as for any new item.
+- **Title matching.** Every save stores `titleKey`, the title lowercased with spaces collapsed, so a
+  delete by title ignores case and spacing; older items match through their default `dedupeKey` or
+  their exact title.
 - **REST**, all behind the existing Firebase-ID-token `userAuth`:
   `DELETE /api/items/:id` → `204` / `404`; `GET /api/trash` → `{ items: TrashItem[] }`;
   `POST /api/trash/:id/restore` → `204` / `404`.

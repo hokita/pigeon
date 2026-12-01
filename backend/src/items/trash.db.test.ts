@@ -148,6 +148,15 @@ describe('listTrash', () => {
     expect(await restoreItem(id)).toBe(true)
   })
 
+  it('lists every trashed item, not just the newest 100', async () => {
+    const news = loadFixture('sample-news')
+    for (let i = 0; i < 101; i++) {
+      const { id } = await save({ ...news, dedupeKey: `news:bulk-${i}` })
+      await trashItem(id, 'owner', new Date(NOW.getTime() + i * 1000))
+    }
+    expect(await listTrash()).toHaveLength(101)
+  })
+
   it('a restored item leaves the list', async () => {
     const { id } = await save(loadFixture('sample-news'))
     await trashItem(id, 'owner', NOW)
@@ -187,6 +196,13 @@ describe('findDeleteMatches', () => {
       expect.objectContaining({ id, day: '2026-11-15', dedupeKey: 'news:custom-key' }),
     ])
     expect(await findDeleteMatches({ title: raw.title, day: '2026-11-16' })).toEqual([])
+  })
+
+  it('matches an item saved with an explicit dedupeKey ignoring case and spacing', async () => {
+    const raw = { ...loadFixture('sample-news'), dedupeKey: 'news:custom-key' }
+    const { id } = await save(raw)
+    const loose = `  ${raw.title.toLowerCase().replace(/ /g, '  ')} `
+    expect((await findDeleteMatches({ title: loose })).map((m) => m.id)).toEqual([id])
   })
 
   it('matches by dedupeKey', async () => {

@@ -18,8 +18,6 @@ export type TrashItem = {
   trashedBy: TrashedBy
 }
 
-const TRASH_LIST_LIMIT = 100
-
 const storedProductIds = (d: DocumentData): string[] =>
   (d.products ?? []).map((p: { productId: string }) => p.productId)
 
@@ -72,11 +70,7 @@ export async function restoreItem(id: string): Promise<boolean> {
 }
 
 export async function listTrash(): Promise<TrashItem[]> {
-  const snap = await getFirestore()
-    .collection('trash')
-    .orderBy('trashedAt', 'desc')
-    .limit(TRASH_LIST_LIMIT)
-    .get()
+  const snap = await getFirestore().collection('trash').orderBy('trashedAt', 'desc').get()
   return snap.docs.map((d) => ({
     id: d.id,
     type: d.get('type'),
@@ -132,9 +126,13 @@ export async function findDeleteMatches(target: DeleteTarget): Promise<DeleteMat
       )
     })
   )
-  const byTitle = (await items.where('title', '==', target.title.trim()).get()).docs
+  const [byTitle, byTitleKey] = await Promise.all([
+    items.where('title', '==', target.title.trim()).get(),
+    items.where('titleKey', '==', normalized).get(),
+  ])
   const found = new Map<string, DeleteMatch>()
-  for (const d of [...byKey.flat(), ...byTitle]) found.set(d.id, matchOf(d))
+  for (const d of [...byKey.flat(), ...byTitle.docs, ...byTitleKey.docs])
+    found.set(d.id, matchOf(d))
   return [...found.values()].filter(
     (m) => (!target.type || m.type === target.type) && (!target.day || m.day === target.day)
   )

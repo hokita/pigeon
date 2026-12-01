@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore'
-import type { FeedItemInput, UiResult } from './input.js'
+import { normalizeTitle, type FeedItemInput, type UiResult } from './input.js'
 import { prepareProducts, prepareTypeCount, type Observation } from './effects.js'
 
 export type SaveStatus = 'created' | 'updated' | 'unchanged'
@@ -76,6 +76,7 @@ export async function saveFeedItem(
       uiJson: storedUi ? JSON.stringify(storedUi) : null,
       type: input.type,
       title: input.title,
+      titleKey: normalizeTitle(input.title),
       summary: input.summary,
       content: input.content,
       products: itemProducts,
