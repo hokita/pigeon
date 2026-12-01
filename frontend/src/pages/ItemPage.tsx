@@ -49,6 +49,65 @@ function Sources({ sources }: { sources: FeedSource[] }) {
   )
 }
 
+function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function confirm() {
+    setBusy(true)
+    setFailed(false)
+    try {
+      await onDelete()
+    } catch {
+      setFailed(true)
+      setBusy(false)
+    }
+  }
+
+  if (!asking) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAsking(true)}
+        className="text-sm text-muted-foreground rounded-md border border-border px-3 py-1 mb-6"
+      >
+        Delete
+      </button>
+    )
+  }
+  return (
+    <div
+      role="group"
+      aria-labelledby="delete-question"
+      className="mb-6 flex flex-wrap items-center gap-2 text-sm"
+    >
+      <span id="delete-question">Move to Trash?</span>
+      <button
+        type="button"
+        onClick={() => void confirm()}
+        disabled={busy}
+        className="rounded-md border border-border px-3 py-1 font-semibold"
+      >
+        Move to Trash
+      </button>
+      <button
+        type="button"
+        onClick={() => setAsking(false)}
+        disabled={busy}
+        className="rounded-md border border-border px-3 py-1"
+      >
+        Cancel
+      </button>
+      {failed && (
+        <p role="alert" className="w-full m-0">
+          Couldn&apos;t move this item to Trash.
+        </p>
+      )}
+    </div>
+  )
+}
+
 export default function ItemPage({
   id,
   navigate,
@@ -154,6 +213,12 @@ export default function ItemPage({
               {formatDate(state.data.item.publishedAt ?? state.data.item.createdAt)}
             </time>
           </p>
+          <DeleteControl
+            onDelete={async () => {
+              await api.deleteItem(id)
+              navigate({ page: 'feed' })
+            }}
+          />
           <article className="max-w-3xl mx-auto">
             <ItemRenderer response={state.data} />
           </article>
