@@ -29,9 +29,14 @@ const deleteFeedItemShape = {
     .describe(
       'The item’s day in Tokyo, YYYY-MM-DD (its publishedAt date, or the day it was first saved). Leave it out to match any day.'
     ),
-  dedupeKey: saveFeedItemShape.dedupeKey.describe(
-    'The dedupeKey the item was saved with. When given, it alone picks the item.'
-  ),
+  dedupeKey: z
+    .string()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe(
+      'The dedupeKey the item was saved with, exactly as save_feed_item or an ambiguous answer gave it (it may contain spaces). When given, it alone picks the item.'
+    ),
 }
 
 export const MISSING_UI_HINT =

@@ -350,6 +350,28 @@ describe('pigeon MCP server', () => {
       expect(findDeleteMatches).toHaveBeenCalledWith({ dedupeKey: 'news:daily-ai:2026-11-15' })
     })
 
+    it('accepts a default key with spaces and a non-ASCII title', async () => {
+      vi.mocked(findDeleteMatches).mockResolvedValue([])
+      const res = await del({ dedupeKey: 'news:wärmepumpen im winter:2026-11-15' })
+      expect(res.isError).toBeFalsy()
+      expect(findDeleteMatches).toHaveBeenCalledWith({
+        dedupeKey: 'news:wärmepumpen im winter:2026-11-15',
+      })
+    })
+
+    it('accepts the longest default key save can make', async () => {
+      vi.mocked(findDeleteMatches).mockResolvedValue([])
+      const key = `${'a'.repeat(32)}:${'İ'.repeat(200).toLowerCase()}:2026-11-15`
+      expect((await del({ dedupeKey: key })).isError).toBeFalsy()
+      expect(findDeleteMatches).toHaveBeenCalledWith({ dedupeKey: key })
+    })
+
+    it('an empty or overlong dedupeKey is a tool error', async () => {
+      expect((await del({ dedupeKey: '' })).isError).toBe(true)
+      expect((await del({ dedupeKey: 'x'.repeat(501) })).isError).toBe(true)
+      expect(findDeleteMatches).not.toHaveBeenCalled()
+    })
+
     it('no match deletes nothing and says so', async () => {
       vi.mocked(findDeleteMatches).mockResolvedValue([])
       const res = await del({ title: 'Nope' })

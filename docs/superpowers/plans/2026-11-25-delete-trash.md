@@ -348,7 +348,7 @@ In `app.test.ts`: without a token, `GET /api/trash`, `POST /api/trash/${ID}/rest
 **Interfaces:**
 
 - Consumes: `findDeleteMatches`, `trashItem` (Tasks 1, 3).
-- Produces: tool `delete_feed_item`, input `z.object({ title?, type?, day?, dedupeKey? })` reusing the save schema's `title`, `type`, `dedupeKey` validators and `day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)`; a handler check that `dedupeKey` or `title` is present (else tool error `Give a title or a dedupeKey`). Annotations `{ destructiveHint: true, idempotentHint: false }`. Wrapped in `limited(limiter, 'Failed to delete feed item', …)`. Results (JSON text, not `isError`):
+- Produces: tool `delete_feed_item`, input `z.object({ title?, type?, day?, dedupeKey? })` reusing the save schema's `title` and `type` validators, `dedupeKey: z.string().min(1).max(500)` (it must accept every key save can produce, including default keys with spaces and non-ASCII titles) and `day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)`; a handler check that `dedupeKey` or `title` is present (else tool error `Give a title or a dedupeKey`). Annotations `{ destructiveHint: true, idempotentHint: false }`. Wrapped in `limited(limiter, 'Failed to delete feed item', …)`. Results (JSON text, not `isError`):
   - one match → `trashItem(id, 'muse', now())`, then `{ status: 'trashed', id, title, type, day, note: 'Moved to the Trash; the owner can restore it from there.' }` (if `trashItem` returns `false` because it vanished meanwhile, answer as no match);
   - none → `{ status: 'no_match', message: 'No item matched; nothing was deleted.' }`;
   - several → `{ status: 'ambiguous', message: 'Several items matched; nothing was deleted. Ask again with type, day or dedupeKey.', matches: DeleteMatch[] }` without `id`s.
