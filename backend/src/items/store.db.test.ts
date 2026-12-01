@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { itemIdFor, markItemRead, saveFeedItem } from './store.js'
+import { trashItem } from './trash.js'
 import { parseFeedItemInput } from './input.js'
 import { loadFixture } from '../testing/fixtures.js'
 
@@ -309,5 +310,22 @@ describe('unread', () => {
     await db().doc(`items/${id}`).update({ unread: FieldValue.delete() })
     expect(await markItemRead(id)).toBe(true)
     expect((await item(id)).unread).not.toBe(true)
+  })
+})
+
+describe('saving a trashed item', () => {
+  it('brings it back as a new unread item and empties its trash entry', async () => {
+    const first = await save(loadFixture('sample-news'))
+    await markItemRead(first.id)
+    const before = await item(first.id)
+    await trashItem(first.id, 'muse', NOW)
+    await new Promise((r) => setTimeout(r, 5))
+    const again = await save({ ...loadFixture('sample-news'), summary: 'Back again' })
+    expect(again).toEqual({ id: first.id, status: 'created' })
+    const after = await item(first.id)
+    expect(after.unread).toBe(true)
+    expect(after.createdAt.toMillis()).toBeGreaterThan(before.createdAt.toMillis())
+    expect((await db().doc(`trash/${first.id}`).get()).exists).toBe(false)
+    expect((await db().doc('types/news').get()).get('count')).toBe(1)
   })
 })

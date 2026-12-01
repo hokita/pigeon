@@ -2,11 +2,12 @@ import { describe, it, expect } from 'vitest'
 import { getFirestore } from 'firebase-admin/firestore'
 import { markItemRead, saveFeedItem } from './store.js'
 import { parseFeedItemInput } from './input.js'
-import { restoreItem, trashItem } from './trash.js'
+import { listTrash, restoreItem, trashItem } from './trash.js'
 import { loadFixture } from '../testing/fixtures.js'
 
 const db = () => getFirestore()
 const NOW = new Date('2026-11-15T03:00:00Z')
+const DAY = 86_400_000
 
 function parse(raw: unknown) {
   const res = parseFeedItemInput(raw, NOW)
@@ -113,5 +114,38 @@ describe('trashItem and restoreItem', () => {
     expect(await markItemRead(id)).toBe(false)
     expect((await doc(`items/${id}`)).exists).toBe(false)
     expect((await doc(`trash/${id}`)).get('unread')).toBe(true)
+  })
+})
+
+describe('listTrash', () => {
+  it('lists newest first with who and when', async () => {
+    const a = await save(loadFixture('sample-news'))
+    const b = await save(loadFixture('sample-research'))
+    await trashItem(a.id, 'owner', new Date(NOW.getTime() - DAY))
+    await trashItem(b.id, 'muse', NOW)
+    expect(await listTrash()).toEqual([
+      {
+        id: b.id,
+        type: 'research',
+        title: loadFixture('sample-research').title,
+        trashedBy: 'muse',
+        trashedAt: NOW.toISOString(),
+      },
+      expect.objectContaining({ id: a.id, trashedBy: 'owner' }),
+    ])
+  })
+
+  it('an item trashed long ago is still listed and can be restored', async () => {
+    const { id } = await save(loadFixture('sample-news'))
+    await trashItem(id, 'owner', new Date(NOW.getTime() - 400 * DAY))
+    expect((await listTrash()).map((t) => t.id)).toEqual([id])
+    expect(await restoreItem(id)).toBe(true)
+  })
+
+  it('a restored item leaves the list', async () => {
+    const { id } = await save(loadFixture('sample-news'))
+    await trashItem(id, 'owner', NOW)
+    await restoreItem(id)
+    expect(await listTrash()).toEqual([])
   })
 })

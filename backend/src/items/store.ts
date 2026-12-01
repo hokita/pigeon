@@ -89,6 +89,7 @@ export async function saveFeedItem(
       origin: 'mcp',
       unread: true,
     })
+    tx.delete(db.doc(`trash/${id}`))
     return existing ? 'updated' : 'created'
   })
   return { id, status }

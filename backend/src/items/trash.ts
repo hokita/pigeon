@@ -3,6 +3,16 @@ import { prepareProducts, prepareTypeCount, productInputFromStored } from './eff
 
 export type TrashedBy = 'owner' | 'muse'
 
+export type TrashItem = {
+  id: string
+  type: string
+  title: string
+  trashedAt: string
+  trashedBy: TrashedBy
+}
+
+const TRASH_LIST_LIMIT = 100
+
 const storedProductIds = (d: DocumentData): string[] =>
   (d.products ?? []).map((p: { productId: string }) => p.productId)
 
@@ -52,4 +62,19 @@ export async function restoreItem(id: string): Promise<boolean> {
     tx.delete(trashRef)
     return true
   })
+}
+
+export async function listTrash(): Promise<TrashItem[]> {
+  const snap = await getFirestore()
+    .collection('trash')
+    .orderBy('trashedAt', 'desc')
+    .limit(TRASH_LIST_LIMIT)
+    .get()
+  return snap.docs.map((d) => ({
+    id: d.id,
+    type: d.get('type'),
+    title: d.get('title'),
+    trashedAt: (d.get('trashedAt') as Timestamp).toDate().toISOString(),
+    trashedBy: d.get('trashedBy'),
+  }))
 }
