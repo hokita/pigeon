@@ -1,6 +1,7 @@
 # Delete and Trash: design
 
-Status: approved by the owner on 2026-11-25.
+Status: approved by the owner on 2026-11-25; revised by the owner on 2026-12-01 (no automatic
+deletion; a delete without a day matches any day).
 Builds on the unread indicator (`docs/superpowers/specs/2026-11-25-unread-indicator-design.md`),
 which merges first.
 
@@ -8,7 +9,7 @@ which merges first.
 
 The owner wants to remove items they don't want: test items and Muse's mistakes. Muse saves
 almost everything, so Muse will also be asked to delete things, and a wrong delete (especially one
-by Muse) must be recoverable for 30 days.
+by Muse) must be recoverable.
 
 ## What the owner sees
 
@@ -19,17 +20,18 @@ by Muse) must be recoverable for 30 days.
 - A restored item returns to its old place in the feed (its original date and order).
 - A trashed item is gone from the feed, from the type chips and their counts, and its item page
   shows "This item doesn't exist."
-- After 30 days in the Trash an item is removed for good.
+- Items stay in the Trash until they are restored. Nothing deletes them automatically, and there
+  is no button to empty the Trash.
 
 ## What Muse can do
 
 - A new MCP tool, `delete_feed_item`, moves one item to the Trash.
 - Muse names the item the way it saves one: by `title`, with optional `type` and `day`
-  (`YYYY-MM-DD`, Tokyo). `day` defaults to today in Tokyo, as the save's default `dedupeKey` does.
-  Muse can instead pass the `dedupeKey` it saved with.
+  (`YYYY-MM-DD`, Tokyo). Without a `day` it matches the title on any day (owner's choice,
+  2026-12-01). Muse can instead pass the `dedupeKey` it saved with.
 - If nothing matches, the tool says "no item matched" and deletes nothing. If more than one item
-  matches (same title under different types), it deletes nothing and lists the matches (type, day,
-  dedupeKey) so Muse can ask again more precisely.
+  matches (same title on several days or under different types), it deletes nothing and lists the
+  matches (type, day, dedupeKey) so Muse can ask again more precisely.
 - The tool description, the server instructions and the UI guide say: only delete when the owner
   asks.
 - If Muse saves an item that is in the Trash (same `dedupeKey`), it comes back into the feed as a
@@ -37,7 +39,8 @@ by Muse) must be recoverable for 30 days.
 
 ## Not included
 
-- An "empty trash" button, multi-select delete, swipe to delete.
+- Automatic deletion of old Trash items, and an "empty trash" button.
+- Multi-select delete, swipe to delete.
 - A search or list tool for Muse.
 - Pull to refresh on the Trash screen.
 
@@ -45,9 +48,12 @@ by Muse) must be recoverable for 30 days.
 
 1. **Permanent delete (rejected).** A wrong delete, especially by Muse, would be lost.
 2. **Firestore TTL to expire trash (rejected).** Needs Google Cloud setup this app doesn't need.
+   (A 30-day lazy purge by the backend was in the first version of this design; the owner dropped
+   it on 2026-12-01: trashed items stay until restored.)
 3. **A Muse search tool, then delete by id (rejected).** A bigger change, and Muse could read the
    whole feed.
-4. **Soft delete to a Trash, purged lazily by the backend, matched by title and day (chosen).**
+4. **Soft delete to a Trash that keeps items until restored, matched by title (+ type, + day) or
+   dedupeKey (chosen).**
 
 ## Technical shape
 
@@ -58,14 +64,9 @@ by Muse) must be recoverable for 30 days.
   re-save uses to prune: the item's price observations are removed and its products recomputed (or
   deleted when nothing else observes them), and its type count goes down by one (the type doc is
   deleted at zero). Restore writes them back from the stored item. So while an item is in the Trash
-  its prices don't appear in other items' price history.
+  its prices don't appear in other items' price history (owner confirmed, 2026-12-01).
 - **Restore** moves `trash/{id}` back to `items/{id}` with every stored field kept: `createdAt`
-  (its place in the feed), `updatedAt`, and `unread` as it was.
-- **Lazy purge, no Google Cloud setup.** `trash` docs with `trashedAt` older than 30 days are
-  deleted when the feed's first page loads, when the Trash loads, and when Muse saves or deletes.
-  Because the side effects were undone at trash time, purging only deletes the `trash` doc. The
-  Trash list and Restore also ignore anything older than 30 days, so a failed purge can't show or
-  bring back an expired item.
+  (its place in the feed), `updatedAt`, and `unread` as it was (owner confirmed, 2026-12-01).
 - **Re-save of a trashed item.** `saveFeedItem` deletes `trash/{id}` in its transaction. Since
   `items/{id}` doesn't exist, the save is a `created`: new `createdAt`, `unread: true`, products and
   type count written as for any new item.

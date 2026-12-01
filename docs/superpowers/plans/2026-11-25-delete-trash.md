@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The owner (item page) and Muse (`delete_feed_item`) can move an item to a Trash, from which the owner can restore it for 30 days; after that the backend removes it for good.
+**Goal:** The owner (item page) and Muse (`delete_feed_item`) can move an item to a Trash, where it stays until the owner restores it.
 
-**Architecture:** Trashing moves `items/{id}` to `trash/{id}` in one transaction and undoes the item's side effects (price observations, products, type count) with helpers extracted from `saveFeedItem`; restore moves it back and redoes them. A lazy `purgeExpiredTrash` deletes `trash` docs older than 30 days when the feed's first page, the Trash or an MCP tool runs. New REST routes sit behind the existing `userAuth`; the MCP tool sits on `/mcp` behind the existing bearer token and rate limit. The frontend gains a Delete confirm on `ItemPage`, a `/trash` route with `TrashPage`, and a Trash link under the feed.
+**Architecture:** Trashing moves `items/{id}` to `trash/{id}` in one transaction and undoes the item's side effects (price observations, products, type count) with helpers extracted from `saveFeedItem`; restore moves it back and redoes them. New REST routes sit behind the existing `userAuth`; the MCP tool sits on `/mcp` behind the existing bearer token and rate limit. The frontend gains a Delete confirm on `ItemPage`, a `/trash` route with `TrashPage`, and a Trash link under the feed.
 
 **Tech Stack:** Express 5 + firebase-admin Firestore, Vitest (+ Firestore emulator for `*.db.test.ts`), supertest, `@modelcontextprotocol/server` + zod; React 19 + Vite + Tailwind v4, Testing Library; Playwright against the emulators.
 
@@ -12,25 +12,25 @@
 
 ## Global Constraints
 
-- Starts only after the unread-indicator branch (`feat/unread-indicator`) merges: rebase onto `main` first. Code here assumes its `unread` field, `markItemRead`, `POST /api/items/:id/read`, `api.markRead` and the `send`/`request` split in `frontend/src/api.ts`.
+- Applies on top of the unread indicator (PR #16, merged as `ef1c1ac`). Code here assumes its `unread` field, `markItemRead`, `POST /api/items/:id/read`, `api.markRead` and the `send`/`request` split in `frontend/src/api.ts` (whose `init` type is widened to allow `DELETE`).
 - Red/green TDD for every task: failing test, run it red, minimal code, run it green, commit.
 - No code comments. No `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, or rule changes; fix the code.
 - No new dependencies.
 - No Google Cloud / Firebase config changes: no Firestore TTL, no Scheduler, no new composite index, rules stay deny-all.
-- Trash keeps an item 30 days (`TRASH_DAYS = 30`), measured from `trashedAt`.
+- Nothing deletes trashed items automatically: no purge, no expiry, no age filter on the Trash list or Restore (owner, 2026-12-01).
 - `trashedBy` is `'owner'` (REST) or `'muse'` (MCP); the UI shows "you" / "Muse".
 - Copy: button "Delete"; confirm "Move to Trash?" with buttons "Move to Trash" and "Cancel"; feed link "Trash"; Trash heading "Trash"; button "Restore"; empty Trash "Trash is empty."; MCP no-match text "No item matched; nothing was deleted."
 - Muse deletes only when the owner asks: this sentence appears in the tool description, `SERVER_INSTRUCTIONS` and the UI guide.
-- Not included: empty-trash button, multi-select delete, swipe to delete, a search/list tool for Muse, pull to refresh on the Trash screen.
+- Not included: automatic deletion, empty-trash button, multi-select delete, swipe to delete, a search/list tool for Muse, pull to refresh on the Trash screen.
 - Never commit secrets, project IDs, emails or real item data; tests use fixtures and `RUN`-suffixed titles.
 
 ## Decisions taken in this plan
 
 - **Move, not flag.** A `trashedAt` flag on `items` would need a filter (and a composite index) on every feed query, and old docs lack the field. Moving the doc to `trash/{id}` keeps every existing read, cursor and `markItemRead` unchanged: a trashed id is simply not in `items`.
-- **Price data and type count are undone at trash time, redone at restore** (same code as a re-save's pruning). The end state after 30 days is what the spec asks for, purge becomes a plain doc delete, and a trashed item's wrong prices stop showing in other items' price history straight away. Restored observations get a new `createdAt` (nothing reads it).
-- **Restore keeps every stored field**, including `createdAt` (its place in the feed), `updatedAt` and `unread` as it was when trashed.
-- **Matching for `delete_feed_item`.** With `dedupeKey`: the item `itemIdFor(dedupeKey)`. Otherwise `title` (required), optional `type`, optional `day` (default: today in Tokyo). Candidates are the union of (a) for each type (the given one, or every type in `types`), the id of `defaultDedupeKey(type, title, day)` — exactly how save names items, so case and spacing differences in the title still match; and (b) `items where title == title.trim()` filtered by `type` and by day = Tokyo date of `publishedAt ?? createdAt` — this finds items saved with an explicit `dedupeKey`. 0 → no match, 1 → trash it, 2+ → ambiguous, nothing deleted.
-- **Purge triggers:** `GET /api/items` without a cursor, `GET /api/trash`, and every `save_feed_item` / `delete_feed_item` call. At most `PURGE_BATCH = 100` docs per call. A purge failure is logged and never fails the request (`purgeQuietly`). The Trash list and restore ignore expired docs themselves.
+- **Price data and type count are undone at trash time, redone at restore** (same code as a re-save's pruning). A trashed item's wrong prices stop showing in other items' price history straight away (owner confirmed, 2026-12-01). Restored observations get a new `createdAt` (nothing reads it).
+- **Restore keeps every stored field**, including `createdAt` (its place in the feed), `updatedAt` and `unread` as it was when trashed (owner confirmed, 2026-12-01).
+- **Execution: native** (owner, 2026-12-01): one implementer runs every task in order, then one fresh review of the whole branch.
+- **Matching for `delete_feed_item`.** With `dedupeKey`: the item `itemIdFor(dedupeKey)`. Otherwise `title` (required), optional `type`, optional `day`; without `day` any day matches (owner, 2026-12-01). Candidates are the union of (a) for each type (the given one, or every type in `types`), items whose `dedupeKey` starts with the save's default-key prefix `` `${type}:${normalizedTitle}:` `` followed by exactly a `YYYY-MM-DD` (that date is the item's day) — the same naming save uses, so case and spacing differences in the title still match; a single-field range query on `dedupeKey`; and (b) `items where title == title.trim()`, whose day is the Tokyo date of `publishedAt ?? createdAt` — this finds items saved with an explicit `dedupeKey`. Both filtered by `type` and `day` when given. 0 → no match, 1 → trash it, 2+ → ambiguous, nothing deleted.
 - **Delete confirm is in-page**, not `window.confirm`: testable, and Playwright doesn't have to handle a native dialog.
 - **Deleting an item that is already gone** (Muse trashed it meanwhile) answers `404`; the item page treats that as done and goes to the feed.
 - **Trash list** returns the newest 100 (`TRASH_LIST_LIMIT = 100`), no paging.
@@ -40,16 +40,15 @@
 - Muse re-saves an item while it is in the Trash: one live item, `unread`, `createdAt` new, no trash entry, type count +1 exactly once (Task 3).
 - Two items share a product; one is trashed: the other's observations and the product doc stay; restoring brings the first's observation back (Task 1).
 - Trashing the last item of a type removes its chip; restoring brings the chip back with count 1 (Task 1, Task 9 e2e).
-- An item trashed 30+ days ago where purge failed: not listed, restore is 404 (Task 3).
+- Muse omits the day and the same title exists on two days: nothing is deleted and both are listed (Task 3, Task 5).
 - Opening an unread item, then deleting it at once: the in-flight mark-read must not resurrect or break anything (`markItemRead` on a trashed id returns `false` and creates no `items` doc, Task 1).
 
 ---
 
 ### Task 0: Rebase onto main after the unread indicator
 
-- [ ] **Step 1:** `gh pr list -R hokita/pigeon --head feat/unread-indicator --state merged --json number --jq length` → `1`. If `0`, stop.
-- [ ] **Step 2:** `git fetch origin && git rebase origin/main` (only docs on this branch, so no conflicts expected).
-- [ ] **Step 3:** In `backend/`, `frontend/`, `e2e/`: `npm ci`; then backend and frontend `npm test && npm run lint`, backend `npm run test:db`. Expected: all green before any change. Check `markItemRead`, `api.markRead` and `unread` exist (`git grep -n markItemRead backend/src frontend/src`); if the merged unread code differs from its plan in a way this plan relies on, stop and ask.
+- [x] **Step 1:** PR #16 merged (`ef1c1ac`); `git fetch origin && git rebase origin/main` done. The merged code matches what this plan assumes; differences: `listItems` waits at most 2 s for in-flight marks, and `send`'s `init` accepts only `method: 'POST'` (Task 6 widens it).
+- [ ] **Step 2:** In `backend/`, `frontend/`, `e2e/`: `npm ci`; then backend and frontend `npm test && npm run lint`, backend `npm run test:db`. Expected: all green before any change.
 
 ### Task 1: Trash and restore move an item and its side effects
 
@@ -67,10 +66,9 @@
   - `prepareTypeCount(tx: Transaction, change: { remove?: string; add?: string; lastItemAt?: Timestamp }): Promise<{ commit(): void }>` — `remove` decrements (deletes at 0), `add` increments or creates; `lastItemAt` when given is written as `max(existing, given)`; same `remove` and `add` = count unchanged, `lastItemAt` updated.
   - `productInputFromStored(p: DocumentData): FeedProductInput` — rebuilds an input from an item's stored product (`observedAt` Timestamp → Date).
 - Produces in `trash.ts`:
-  - `export const TRASH_DAYS = 30`
   - `type TrashedBy = 'owner' | 'muse'`
   - `trashItem(id: string, by: TrashedBy, now?: Date): Promise<boolean>` — `false` if `items/{id}` is missing; otherwise in one transaction: undo products (`next = []`), `remove` the type, delete `items/{id}`, set `trash/{id}` = the item's data + `trashedAt`, `trashedBy`.
-  - `restoreItem(id: string, now?: Date): Promise<boolean>` — `false` if `trash/{id}` is missing, expired (`trashedAt <= now − 30 days`) or `items/{id}` exists; otherwise redo products from `productInputFromStored`, `add` the type with `lastItemAt` = the item's `updatedAt`, write `items/{id}` = the stored data without `trashedAt`/`trashedBy`, delete `trash/{id}`.
+  - `restoreItem(id: string): Promise<boolean>` — `false` if `trash/{id}` is missing or `items/{id}` exists; otherwise redo products from `productInputFromStored`, `add` the type with `lastItemAt` = the item's `updatedAt`, write `items/{id}` = the stored data without `trashedAt`/`trashedBy`, delete `trash/{id}`.
 
 - [ ] **Step 1: Refactor** `saveFeedItem` onto `prepareProducts` and `prepareTypeCount` (save: `remove: existing?.type`, `add: input.type`, `lastItemAt: now`). Run `cd backend && npm run test:db -- src/items/store.db.test.ts && npm test && npm run lint && npm run build` → green with no test changes. Commit `refactor(backend): extract item price and type-count effects from saveFeedItem`.
 
@@ -95,7 +93,7 @@ it('trashing the only item of a type removes the type; restore brings it back', 
   const { id } = await save(loadFixture('sample-news'))
   await trashItem(id, 'owner', NOW)
   expect((await db().doc('types/news').get()).exists).toBe(false)
-  expect(await restoreItem(id, NOW)).toBe(true)
+  expect(await restoreItem(id)).toBe(true)
   expect((await db().doc('types/news').get()).get('count')).toBe(1)
 })
 
@@ -114,7 +112,7 @@ it('trash removes only this item’s observation; restore writes it back', async
   const obs = await db().collection(`products/${pid}/observations`).get()
   expect(obs.docs.map((d) => d.id)).toEqual([older.id])
   expect((await db().doc(`products/${pid}`).get()).get('lastPrice')).toBe(39600)
-  await restoreItem(newer.id, NOW)
+  await restoreItem(newer.id)
   expect((await db().collection(`products/${pid}/observations`).get()).size).toBe(2)
   expect((await db().doc(`products/${pid}`).get()).get('lastPrice')).toBe(32800)
 })
@@ -131,14 +129,14 @@ it('restore keeps createdAt, updatedAt and unread as they were', async () => {
   await markItemRead(id)
   const before = (await db().doc(`items/${id}`).get()).data()!
   await trashItem(id, 'owner', NOW)
-  await restoreItem(id, NOW)
+  await restoreItem(id)
   const after = (await db().doc(`items/${id}`).get()).data()!
   expect(after).toEqual(before)
   expect((await db().doc(`trash/${id}`).get()).exists).toBe(false)
 })
 
 it('restoreItem on an unknown id is false', async () => {
-  expect(await restoreItem('i_0123456789abcdef0123', NOW)).toBe(false)
+  expect(await restoreItem('i_0123456789abcdef0123')).toBe(false)
 })
 
 it('marking a trashed item read changes nothing', async () => {
@@ -155,7 +153,7 @@ it('marking a trashed item read changes nothing', async () => {
 - [ ] **Step 5:** Same command → PASS; `npm test && npm run test:db && npm run lint && npm run build` → green.
 - [ ] **Step 6:** `git commit -m "feat(backend): move items to and from the trash with their price and type effects"`
 
-### Task 2: List trash, purge after 30 days, re-save of a trashed item
+### Task 2: List the trash, re-save of a trashed item
 
 **Files:**
 
@@ -167,9 +165,7 @@ it('marking a trashed item read changes nothing', async () => {
 - Consumes: Task 1.
 - Produces in `trash.ts`:
   - `type TrashItem = { id: string; type: string; title: string; trashedAt: string; trashedBy: TrashedBy }` (`trashedAt` ISO).
-  - `listTrash(now?: Date): Promise<TrashItem[]>` — `orderBy('trashedAt','desc')`, only `trashedAt > now − 30 days`, at most `TRASH_LIST_LIMIT = 100`.
-  - `purgeExpiredTrash(now?: Date): Promise<number>` — deletes up to `PURGE_BATCH = 100` `trash` docs with `trashedAt <= now − 30 days`; returns how many.
-  - `purgeQuietly(now?: Date): Promise<void>` — calls `purgeExpiredTrash`, logs `Trash purge failed:` + message on error, never throws.
+  - `listTrash(): Promise<TrashItem[]>` — `orderBy('trashedAt','desc')`, at most `TRASH_LIST_LIMIT = 100`, no age filter.
 - `saveFeedItem` deletes `trash/{id}` in its transaction.
 
 - [ ] **Step 1: Write the failing tests** (`DAY = 86_400_000`):
@@ -180,38 +176,17 @@ it('listTrash lists newest first with who and when', async () => {
   const b = await save(loadFixture('sample-research'))
   await trashItem(a.id, 'owner', new Date(NOW.getTime() - DAY))
   await trashItem(b.id, 'muse', NOW)
-  expect(await listTrash(NOW)).toEqual([
+  expect(await listTrash()).toEqual([
     expect.objectContaining({ id: b.id, trashedBy: 'muse', trashedAt: NOW.toISOString() }),
     expect.objectContaining({ id: a.id, trashedBy: 'owner' }),
   ])
 })
 
-it('an item trashed 30 days ago is not listed, cannot be restored, and purge deletes it', async () => {
+it('an item trashed long ago is still listed and can be restored', async () => {
   const { id } = await save(loadFixture('sample-news'))
-  await trashItem(id, 'owner', new Date(NOW.getTime() - 30 * DAY))
-  expect(await listTrash(NOW)).toEqual([])
-  expect(await restoreItem(id, NOW)).toBe(false)
-  expect(await purgeExpiredTrash(NOW)).toBe(1)
-  expect((await db().doc(`trash/${id}`).get()).exists).toBe(false)
-})
-
-it('purge keeps items trashed less than 30 days ago', async () => {
-  const { id } = await save(loadFixture('sample-news'))
-  await trashItem(id, 'owner', new Date(NOW.getTime() - 30 * DAY + 60_000))
-  expect(await purgeExpiredTrash(NOW)).toBe(0)
-  expect(await restoreItem(id, NOW)).toBe(true)
-})
-
-it('after purge no price data or type count of the item remains', async () => {
-  const { id } = await save(priceItem(14, 32800))
-  const pid = pidOf(priceItem(14, 32800))
-  await trashItem(id, 'owner', new Date(NOW.getTime() - 31 * DAY))
-  await purgeExpiredTrash(NOW)
-  expect((await db().collection('trash').get()).size).toBe(0)
-  expect((await db().collection('items').get()).size).toBe(0)
-  expect((await db().doc(`products/${pid}`).get()).exists).toBe(false)
-  expect((await db().collection(`products/${pid}/observations`).get()).size).toBe(0)
-  expect((await db().collection('types').get()).size).toBe(0)
+  await trashItem(id, 'owner', new Date(NOW.getTime() - 400 * DAY))
+  expect((await listTrash()).map((t) => t.id)).toEqual([id])
+  expect(await restoreItem(id)).toBe(true)
 })
 ```
 
@@ -234,15 +209,15 @@ it('saving an item that is in the trash brings it back as a new unread item', as
 ```
 
 - [ ] **Step 2:** `npm run test:db -- src/items/trash.db.test.ts src/items/store.db.test.ts` → FAIL.
-- [ ] **Step 3:** Implement per Interfaces. Queries are single-field (`trashedAt`), so no index changes.
+- [ ] **Step 3:** Implement per Interfaces. The query is single-field (`trashedAt`), so no index changes.
 - [ ] **Step 4:** Same command → PASS; full backend check → green.
-- [ ] **Step 5:** `git commit -m "feat(backend): list the trash, purge it after 30 days, and revive trashed items on save"`
+- [ ] **Step 5:** `git commit -m "feat(backend): list the trash and revive trashed items on save"`
 
 ### Task 3: Find the item Muse means
 
 **Files:**
 
-- Modify: `backend/src/items/trash.ts`, `backend/src/items/input.ts` (export `tokyoDay(date: Date): string` from the existing `tokyoDate` formatter; `defaultDedupeKey` uses it)
+- Modify: `backend/src/items/trash.ts`, `backend/src/items/input.ts` (export `tokyoDay(date: Date): string` and `normalizeTitle(title: string): string`; `defaultDedupeKey` uses both)
 - Test: `backend/src/items/trash.db.test.ts`
 
 **Interfaces:**
@@ -250,36 +225,42 @@ it('saving an item that is in the trash brings it back as a new unread item', as
 - Produces:
   - `type DeleteTarget = { dedupeKey: string } | { title: string; type?: string; day?: string }` (`day` is `YYYY-MM-DD`).
   - `type DeleteMatch = { id: string; title: string; type: string; day: string; dedupeKey: string }`
-  - `findDeleteMatches(target: DeleteTarget, now: Date): Promise<DeleteMatch[]>` — the matching rule in "Decisions taken in this plan"; `day` defaults to `tokyoDay(now)`; results deduplicated by id; trashed items never match (they aren't in `items`).
+  - `findDeleteMatches(target: DeleteTarget): Promise<DeleteMatch[]>` — the matching rule in "Decisions taken in this plan"; no `day` means any day; results deduplicated by id; trashed items never match (they aren't in `items`).
 
-- [ ] **Step 1: Write the failing tests.** The fixtures carry an explicit `dedupeKey` and `publishedAt: 2026-11-15T00:00:00+09:00` (Tokyo day `2026-11-15` = `tokyoDay(NOW)`); `withoutKey(raw)` returns a copy without `dedupeKey` so the save uses the default key:
+- [ ] **Step 1: Write the failing tests.** The fixtures carry an explicit `dedupeKey` and `publishedAt: 2026-11-15T00:00:00+09:00` (Tokyo day `2026-11-15`); `withoutKey(raw)` returns a copy without `dedupeKey` so the save uses the default key:
 
 ```ts
 describe('findDeleteMatches', () => {
-  it('matches by title on today’s Tokyo date, ignoring case and spacing', async () => {
+  it('matches by title on any day, ignoring case and spacing', async () => {
     const { id } = await save(withoutKey(loadFixture('sample-news')))
     const title = loadFixture('sample-news').title
-    const got = await findDeleteMatches({ title: `  ${title.toUpperCase()} ` }, NOW)
+    const got = await findDeleteMatches({ title: `  ${title.toUpperCase()} ` })
     expect(got.map((m) => m.id)).toEqual([id])
   })
 
-  it('does not match another day unless day is given', async () => {
-    const { id } = await save(loadFixture('sample-news'))
-    const title = loadFixture('sample-news').title
-    const tomorrow = new Date(NOW.getTime() + DAY)
-    expect(await findDeleteMatches({ title }, tomorrow)).toEqual([])
-    expect((await findDeleteMatches({ title, day: '2026-11-15' }, tomorrow))[0].id).toBe(id)
+  it('without a day the same title on two days is two matches; day narrows it', async () => {
+    const raw = withoutKey(loadFixture('sample-news'))
+    const first = await save(raw)
+    await save({ ...raw, publishedAt: '2026-11-16T09:00:00+09:00' })
+    expect(await findDeleteMatches({ title: raw.title })).toHaveLength(2)
+    expect((await findDeleteMatches({ title: raw.title, day: '2026-11-15' })).map((m) => m.id)).toEqual([first.id])
+  })
+
+  it('a title that only starts the same does not match', async () => {
+    const raw = withoutKey(loadFixture('sample-news'))
+    await save({ ...raw, title: `${raw.title}: part 2` })
+    expect(await findDeleteMatches({ title: raw.title })).toEqual([])
   })
 
   it('matches an item saved with an explicit dedupeKey by its exact title', async () => {
     const raw = { ...loadFixture('sample-news'), dedupeKey: 'news:custom-key' }
     const { id } = await save(raw)
-    expect((await findDeleteMatches({ title: raw.title }, NOW)).map((m) => m.id)).toEqual([id])
+    expect((await findDeleteMatches({ title: raw.title })).map((m) => m.id)).toEqual([id])
   })
 
   it('matches by dedupeKey', async () => {
     const { id } = await save({ ...loadFixture('sample-news'), dedupeKey: 'news:custom-key' })
-    expect(await findDeleteMatches({ dedupeKey: 'news:custom-key' }, NOW)).toEqual([
+    expect(await findDeleteMatches({ dedupeKey: 'news:custom-key' })).toEqual([
       expect.objectContaining({ id, dedupeKey: 'news:custom-key' }),
     ])
   })
@@ -292,16 +273,16 @@ describe('findDeleteMatches', () => {
       title: news.title,
       publishedAt: news.publishedAt,
     })
-    expect(await findDeleteMatches({ title: news.title }, NOW)).toHaveLength(2)
+    expect(await findDeleteMatches({ title: news.title })).toHaveLength(2)
     expect(
-      (await findDeleteMatches({ title: news.title, type: 'research' }, NOW)).map((m) => m.id)
+      (await findDeleteMatches({ title: news.title, type: 'research' })).map((m) => m.id)
     ).toEqual([research.id])
   })
 
   it('ignores trashed items', async () => {
     const { id } = await save(loadFixture('sample-news'))
     await trashItem(id, 'owner', NOW)
-    expect(await findDeleteMatches({ title: loadFixture('sample-news').title }, NOW)).toEqual([])
+    expect(await findDeleteMatches({ title: loadFixture('sample-news').title })).toEqual([])
   })
 })
 ```
@@ -309,23 +290,22 @@ describe('findDeleteMatches', () => {
 - [ ] **Step 2:** `npm run test:db -- src/items/trash.db.test.ts` → FAIL.
 - [ ] **Step 3:** Implement. Read candidate ids with `getAll`; the title query is single-field equality (no index).
 - [ ] **Step 4:** PASS; full backend check → green.
-- [ ] **Step 5:** `git commit -m "feat(backend): find the item to delete by title and day, or dedupeKey"`
+- [ ] **Step 5:** `git commit -m "feat(backend): find the item to delete by title (+ type, + day) or dedupeKey"`
 
 ### Task 4: REST routes for delete, trash list and restore
 
 **Files:**
 
-- Modify: `backend/src/routes/items.ts` (DELETE; purge on first page), `backend/src/app.ts` (mount `/api/trash`)
+- Modify: `backend/src/routes/items.ts` (DELETE), `backend/src/app.ts` (mount `/api/trash`)
 - Create: `backend/src/routes/trash.ts`
 - Test: `backend/src/routes/items.test.ts`, `backend/src/routes/trash.test.ts` (new), `backend/src/app.test.ts`
 
 **Interfaces:**
 
-- Consumes: `trashItem`, `restoreItem`, `listTrash`, `purgeQuietly` from `../items/trash.js`.
+- Consumes: `trashItem`, `restoreItem`, `listTrash` from `../items/trash.js`.
 - Produces:
   - `DELETE /api/items/:id` → `trashItem(id, 'owner')`; `204` empty, or `404 {"error":"Not found"}` (malformed id: no call).
-  - `GET /api/items` with no `cursor` awaits `purgeQuietly()` before listing.
-  - `createTrashRouter({ userAuth }): Router` mounted at `/api/trash`: `GET /` → `purgeQuietly()` then `{ items: await listTrash() }`; `POST /:id/restore` → `204` / `404` (malformed id: no call). Thrown errors → `500 {"error":"Internal error"}` via the same `guarded` (export it from `routes/items.ts` or move it to `routes/guarded.ts`).
+  - `createTrashRouter({ userAuth }): Router` mounted at `/api/trash`: `GET /` → `{ items: await listTrash() }`; `POST /:id/restore` → `204` / `404` (malformed id: no call). Thrown errors → `500 {"error":"Internal error"}` via the same `guarded` (export it from `routes/items.ts` or move it to `routes/guarded.ts`).
 
 - [ ] **Step 1: Write the failing tests.** Mock `../items/trash.js` the way the existing tests mock `read.js`. In `items.test.ts`:
 
@@ -345,17 +325,11 @@ it('DELETE with a malformed id is 404 without a call', async () => {
   expect((await request(app()).delete('/api/items/bad-id')).status).toBe(404)
   expect(trashItem).not.toHaveBeenCalled()
 })
-it('the first feed page purges expired trash; later pages do not', async () => {
-  await request(app()).get('/api/items')
-  expect(purgeQuietly).toHaveBeenCalledTimes(1)
-  await request(app()).get(`/api/items?cursor=${CURSOR}`)
-  expect(purgeQuietly).toHaveBeenCalledTimes(1)
-})
 ```
 
 Extend the existing `requires userAuth` test: `DELETE /api/items/${ID}` → `401` and `trashItem` not called.
 
-In `trash.test.ts`: `GET /` returns `{ items: [...] }` from `listTrash` and calls `purgeQuietly` first; `POST /${ID}/restore` → `204` and `restoreItem` called with `ID`; `false` → `404 {"error":"Not found"}`; malformed id → `404` without a call; `listTrash` throwing → `500 {"error":"Internal error"}`; with a rejecting `userAuth`, `GET /` and `POST /${ID}/restore` → `401` and neither `listTrash` nor `restoreItem` called.
+In `trash.test.ts`: `GET /` returns `{ items: [...] }` from `listTrash`; `POST /${ID}/restore` → `204` and `restoreItem` called with `ID`; `false` → `404 {"error":"Not found"}`; malformed id → `404` without a call; `listTrash` throwing → `500 {"error":"Internal error"}`; with a rejecting `userAuth`, `GET /` and `POST /${ID}/restore` → `401` and neither `listTrash` nor `restoreItem` called.
 
 In `app.test.ts`: without a token, `GET /api/trash`, `POST /api/trash/${ID}/restore` and `DELETE /api/items/${ID}` → `401` (real `authMiddleware`); CORS preflight for `DELETE /api/items/${ID}` from `FRONTEND_URL` → `204` with `DELETE` in `access-control-allow-methods` (expected to pass already; pins the behaviour, fix `app.ts` if it doesn't).
 
@@ -373,14 +347,14 @@ In `app.test.ts`: without a token, `GET /api/trash`, `POST /api/trash/${ID}/rest
 
 **Interfaces:**
 
-- Consumes: `findDeleteMatches`, `trashItem`, `purgeQuietly` (Tasks 2–3).
-- Produces: tool `delete_feed_item`, input `z.object({ title?, type?, day?, dedupeKey? })` reusing the save schema's `title`, `type`, `dedupeKey` validators and `day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)`; a handler check that `dedupeKey` or `title` is present (else tool error `Give a title or a dedupeKey`). Annotations `{ destructiveHint: true, idempotentHint: false }`. Wrapped in `limited(limiter, 'Failed to delete feed item', …)`. Calls `purgeQuietly(now())` first, the same as `save_feed_item` now does. Results (JSON text, not `isError`):
-  - one match → `trashItem(id, 'muse', now())`, then `{ status: 'trashed', id, title, type, day, note: 'Moved to the Trash; the owner can restore it for 30 days.' }` (if `trashItem` returns `false` because it vanished meanwhile, answer as no match);
+- Consumes: `findDeleteMatches`, `trashItem` (Tasks 1, 3).
+- Produces: tool `delete_feed_item`, input `z.object({ title?, type?, day?, dedupeKey? })` reusing the save schema's `title`, `type`, `dedupeKey` validators and `day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)`; a handler check that `dedupeKey` or `title` is present (else tool error `Give a title or a dedupeKey`). Annotations `{ destructiveHint: true, idempotentHint: false }`. Wrapped in `limited(limiter, 'Failed to delete feed item', …)`. Results (JSON text, not `isError`):
+  - one match → `trashItem(id, 'muse', now())`, then `{ status: 'trashed', id, title, type, day, note: 'Moved to the Trash; the owner can restore it from there.' }` (if `trashItem` returns `false` because it vanished meanwhile, answer as no match);
   - none → `{ status: 'no_match', message: 'No item matched; nothing was deleted.' }`;
   - several → `{ status: 'ambiguous', message: 'Several items matched; nothing was deleted. Ask again with type, day or dedupeKey.', matches: DeleteMatch[] }` without `id`s.
-- `SERVER_INSTRUCTIONS` gains: `Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash for 30 days.` The tool description starts with `Move one item to the Trash. Only use it when the owner asks you to delete an item.` and explains the title/type/day/dedupeKey matching and the day default. `uiGuideText` gains a rule line with the same "Only delete … when the owner asks" sentence.
+- `SERVER_INSTRUCTIONS` gains: `Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash, where the owner can restore it.` The tool description starts with `Move one item to the Trash. Only use it when the owner asks you to delete an item.` and explains the title/type/day/dedupeKey matching (no day = any day; several matches delete nothing). `uiGuideText` gains a rule line with the same "Only delete … when the owner asks" sentence.
 
-- [ ] **Step 1: Write the failing tests** in `server.test.ts` (mock `findDeleteMatches`, `trashItem`, `purgeQuietly` from `../items/trash.js`; `MATCH` is a `DeleteMatch` fixture):
+- [ ] **Step 1: Write the failing tests** in `server.test.ts` (mock `findDeleteMatches`, `trashItem` from `../items/trash.js`; `MATCH` is a `DeleteMatch` fixture):
 
 ```ts
 const del = async (args: Record<string, unknown>) =>
@@ -406,7 +380,7 @@ it('one match is trashed by Muse', async () => {
 it('passes title, type and day through', async () => {
   vi.mocked(findDeleteMatches).mockResolvedValue([])
   await del({ title: 'X', type: 'news', day: '2026-11-20' })
-  expect(findDeleteMatches).toHaveBeenCalledWith({ title: 'X', type: 'news', day: '2026-11-20' }, expect.any(Date))
+  expect(findDeleteMatches).toHaveBeenCalledWith({ title: 'X', type: 'news', day: '2026-11-20' })
 })
 it('no match deletes nothing and says so', async () => {
   vi.mocked(findDeleteMatches).mockResolvedValue([])
@@ -426,12 +400,6 @@ it('neither title nor dedupeKey is a tool error', async () => {
 })
 it('a malformed day is a tool error', async () => {
   expect((await del({ title: 'X', day: '20 Nov' })).isError).toBe(true)
-})
-it('save and delete purge expired trash', async () => {
-  await save(loadFixture('sample-news'))
-  vi.mocked(findDeleteMatches).mockResolvedValue([])
-  await del({ title: 'X' })
-  expect(purgeQuietly).toHaveBeenCalledTimes(2)
 })
 ```
 
@@ -540,7 +508,7 @@ describe('ItemPage delete', () => {
 
 - Consumes: `api.listTrash`, `api.restoreItem`, `TrashItem`, `{ page: 'trash' }` (Task 6); `TypeBadge` from `FeedCard`; `formatDate`.
 - Produces:
-  - `TrashPage({ navigate })`: "← Feed" link (like `ItemPage`), `<h1>Trash</h1>`, the note "Items are removed for good 30 days after they're deleted.", loading / error-with-Retry states like `FeedPage`, "Trash is empty." when empty, else a list; each row (`role="listitem"`) shows the title (plain text, not a link), `TypeBadge`, "Deleted by you" / "Deleted by Muse", the `trashedAt` date in `<time>`, and a `Restore` button. Restore disables the button, awaits `api.restoreItem`, then removes the row; on failure the row stays and shows `role="alert"` "Couldn't restore this item.". `document.title` = `Trash · pigeon`.
+  - `TrashPage({ navigate })`: "← Feed" link (like `ItemPage`), `<h1>Trash</h1>`, the note "Items stay here until you restore them.", loading / error-with-Retry states like `FeedPage`, "Trash is empty." when empty, else a list; each row (`role="listitem"`) shows the title (plain text, not a link), `TypeBadge`, "Deleted by you" / "Deleted by Muse", the `trashedAt` date in `<time>`, and a `Restore` button. Restore disables the button, awaits `api.restoreItem`, then removes the row; on failure the row stays and shows `role="alert"` "Couldn't restore this item.". `document.title` = `Trash · pigeon`.
   - `FeedPage`: a `Trash` link (`href="/trash"`, `navigate({ page: 'trash' })` on click) at the bottom of `<main>`, after "Load more", shown in every state.
   - `App`: renders `TrashPage` for `{ page: 'trash' }`.
 
@@ -670,7 +638,7 @@ test('Muse saving a trashed item brings it back unread', async ({ page }) => {
 
 - Modify: `README.md`
 
-- [ ] **Step 1:** Replace `- No delete tool and no editing in the web app.` with `- No editing in the web app. Deleting moves an item to the Trash (from the item page, or Muse's delete_feed_item); it can be restored for 30 days, then the backend removes it the next time the feed, the Trash or an MCP tool runs.` Add `delete_feed_item` wherever the README lists the MCP tools, and `trash` wherever it lists Firestore collections (`git grep -n "save_feed_item\|types/" README.md` to find them).
+- [ ] **Step 1:** Replace `- No delete tool and no editing in the web app.` with `- No editing in the web app. Deleting moves an item to the Trash (from the item page, or Muse's delete_feed_item); it stays there until restored, and nothing deletes it for good.` Add `delete_feed_item` wherever the README lists the MCP tools, and `trash` wherever it lists Firestore collections (`git grep -n "save_feed_item\|types/" README.md` to find them).
 - [ ] **Step 2:** `backend`: `npm test && npm run test:db && npm run lint && npm run format:check && npm run build`
 - [ ] **Step 3:** `frontend`: `npm test && npm run lint && npm run format:check && npm run build`
 - [ ] **Step 4:** `e2e`: `CI=1 npm test && npm run test:servers-stopped`.
