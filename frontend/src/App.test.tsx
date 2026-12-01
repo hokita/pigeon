@@ -25,6 +25,8 @@ vi.mock('./pages/ItemPage', () => ({
   default: ({ id }: { id: string }) => <div>item page {id}</div>,
 }))
 
+vi.mock('./pages/TrashPage', () => ({ default: () => <div>trash page</div> }))
+
 import App from './App'
 
 function signedIn() {
@@ -72,6 +74,13 @@ describe('App', () => {
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     expect(screen.getByText('feed page all')).toBeInTheDocument()
+  })
+
+  it('shows the trash at /trash', () => {
+    window.history.replaceState(null, '', '/trash')
+    signedIn()
+    render(<App />)
+    expect(screen.getByText('trash page')).toBeInTheDocument()
   })
 
   it('signed in, a Sign out button signs out', () => {

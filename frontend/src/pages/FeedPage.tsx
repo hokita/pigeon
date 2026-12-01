@@ -173,6 +173,18 @@ export default function FeedPage({
           Load more
         </button>
       )}
+      <footer className="mt-8 text-center">
+        <a
+          href="/trash"
+          onClick={(e) => {
+            e.preventDefault()
+            navigate({ page: 'trash' })
+          }}
+          className="text-sm text-muted-foreground"
+        >
+          Trash
+        </a>
+      </footer>
     </main>
   )
 }
