@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getFirestore } from 'firebase-admin/firestore'
+import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { markItemRead, saveFeedItem } from './store.js'
 import { parseFeedItemInput } from './input.js'
 import { findDeleteMatches, listTrash, restoreItem, trashItem } from './trash.js'
@@ -166,6 +166,28 @@ describe('listTrash', () => {
 })
 
 describe('findDeleteMatches', () => {
+  it('a renamed item is not matched by its old title', async () => {
+    const raw = withoutKey(loadFixture('sample-news'))
+    const { id } = await save({ ...raw, title: 'Old-title' })
+    const key = (await doc(`items/${id}`)).get('dedupeKey')
+    await save({ ...raw, title: 'New title', dedupeKey: key })
+    expect(await findDeleteMatches({ title: 'Old-title' })).toEqual([])
+    expect((await findDeleteMatches({ title: 'New title' })).map((m) => m.id)).toEqual([id])
+  })
+
+  it('an explicit dedupeKey shaped like a default key does not match another title', async () => {
+    await save({ ...loadFixture('sample-news'), title: 'Weekly roundup' })
+    expect(await findDeleteMatches({ title: 'daily-ai' })).toEqual([])
+  })
+
+  it('an item saved before titleKey existed still matches ignoring case', async () => {
+    const raw = withoutKey(loadFixture('sample-news'))
+    const { id } = await save(raw)
+    await db().doc(`items/${id}`).update({ titleKey: FieldValue.delete() })
+    const loose = String(raw.title).toUpperCase()
+    expect((await findDeleteMatches({ title: loose })).map((m) => m.id)).toEqual([id])
+  })
+
   it('matches by title on any day, ignoring case and spacing', async () => {
     const { id } = await save(withoutKey(loadFixture('sample-news')))
     const title = loadFixture('sample-news').title

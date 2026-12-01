@@ -121,8 +121,10 @@ export async function findDeleteMatches(target: DeleteTarget): Promise<DeleteMat
         .where('dedupeKey', '>=', prefix)
         .where('dedupeKey', '<', `${prefix}\uf8ff`)
         .get()
-      return snap.docs.filter((d) =>
-        DAY_SUFFIX.test(String(d.get('dedupeKey')).slice(prefix.length))
+      return snap.docs.filter(
+        (d) =>
+          DAY_SUFFIX.test(String(d.get('dedupeKey')).slice(prefix.length)) &&
+          normalizeTitle(String(d.get('title'))) === normalized
       )
     })
   )
