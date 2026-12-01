@@ -85,6 +85,52 @@ describe('api', () => {
     )
   })
 
+  it('deleteItem sends DELETE with the bearer token', async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 204, json: async () => ({}) })
+    await api.deleteItem('i_x')
+    expect(mockFetch).toHaveBeenCalledWith(
+      'http://api.test/api/items/i_x',
+      expect.objectContaining({
+        method: 'DELETE',
+        headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }),
+      })
+    )
+  })
+
+  it('deleteItem treats an item that is already gone as deleted', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 404, json: async () => ({}) })
+    await expect(api.deleteItem('i_x')).resolves.toBeUndefined()
+  })
+
+  it('deleteItem rejects on other errors', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    await expect(api.deleteItem('i_x')).rejects.toThrow('API error: 500')
+  })
+
+  it('listTrash returns the trashed items', async () => {
+    const items = [{ id: 'i_x', type: 'news', title: 'T', trashedAt: 'x', trashedBy: 'muse' }]
+    mockFetch.mockResolvedValue(ok({ items }))
+    expect(await api.listTrash()).toEqual(items)
+    expect(mockFetch.mock.calls[0][0]).toBe('http://api.test/api/trash')
+  })
+
+  it('restoreItem POSTs with the bearer token', async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 204, json: async () => ({}) })
+    await api.restoreItem('i_x')
+    expect(mockFetch).toHaveBeenCalledWith(
+      'http://api.test/api/trash/i_x/restore',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer fake-token' }),
+      })
+    )
+  })
+
+  it('restoreItem rejects when the item is not in the trash', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 404, json: async () => ({}) })
+    await expect(api.restoreItem('i_x')).rejects.toThrow('API error: 404')
+  })
+
   it('markRead rejects on an error status', async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
     await expect(api.markRead('i_x')).rejects.toThrow('API error: 500')

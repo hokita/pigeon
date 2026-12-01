@@ -42,9 +42,8 @@ export default function App() {
           Sign out
         </button>
       </div>
-      {route.page === 'item' ? (
-        <ItemPage key={route.id} id={route.id} navigate={navigate} />
-      ) : (
+      {route.page === 'item' && <ItemPage key={route.id} id={route.id} navigate={navigate} />}
+      {route.page === 'feed' && (
         <FeedPage key={route.type ?? ''} type={route.type} navigate={navigate} />
       )}
     </>

@@ -44,3 +44,11 @@ export type FeedItemDetail = Omit<FeedItemSummary, 'products'> & {
 export type ItemResponse = { item: FeedItemDetail; priceHistories: Record<string, PricePoint[]> }
 
 export type ItemType = { type: string; count: number; lastItemAt: string }
+
+export type TrashItem = {
+  id: string
+  type: string
+  title: string
+  trashedAt: string
+  trashedBy: 'owner' | 'muse'
+}
