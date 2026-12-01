@@ -11,12 +11,19 @@ vi.mock('./items/read.js', async (orig) => ({
   listTypes: vi.fn(),
   getItem: vi.fn(),
 }))
+vi.mock('./items/trash.js', () => ({
+  trashItem: vi.fn(),
+  restoreItem: vi.fn(),
+  listTrash: vi.fn(),
+  findDeleteMatches: vi.fn(),
+}))
 vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({ verifyIdToken: vi.fn().mockRejectedValue(new Error('no')) }),
 }))
 
 import { createApp } from './app.js'
 import { listItems, listTypes } from './items/read.js'
+import { listTrash, restoreItem, trashItem } from './items/trash.js'
 
 const TOKEN = 't'.repeat(64)
 const app = () => createApp({ mcpToken: TOKEN, frontendUrl: 'http://localhost:5190' })
@@ -100,6 +107,19 @@ describe('app', () => {
     expect(listTypes).not.toHaveBeenCalled()
   })
 
+  it('delete, trash list and restore need sign-in', async () => {
+    const id = 'i_0123456789abcdef0123'
+    expect((await request(app()).delete(`/api/items/${id}`)).status).toBe(401)
+    expect((await request(app()).get('/api/trash')).status).toBe(401)
+    expect((await request(app()).post(`/api/trash/${id}/restore`)).status).toBe(401)
+    expect(
+      (await request(app()).get('/api/trash').set('Authorization', `Bearer ${TOKEN}`)).status
+    ).toBe(401)
+    expect(trashItem).not.toHaveBeenCalled()
+    expect(listTrash).not.toHaveBeenCalled()
+    expect(restoreItem).not.toHaveBeenCalled()
+  })
+
   it('/api/items rejects the MCP token', async () => {
     const res = await request(app()).get('/api/items').set('Authorization', `Bearer ${TOKEN}`)
     expect(res.status).toBe(401)
@@ -119,5 +139,14 @@ describe('app', () => {
       .set('Access-Control-Request-Method', 'POST')
     expect(res.status).toBe(204)
     expect(res.headers['access-control-allow-methods']).toContain('POST')
+  })
+
+  it('CORS preflight allows DELETE on an item', async () => {
+    const res = await request(app())
+      .options('/api/items/i_0123456789abcdef0123')
+      .set('Origin', 'http://localhost:5190')
+      .set('Access-Control-Request-Method', 'DELETE')
+    expect(res.status).toBe(204)
+    expect(res.headers['access-control-allow-methods']).toContain('DELETE')
   })
 })
