@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { getFirestore } from 'firebase-admin/firestore'
 import { markItemRead, saveFeedItem } from './store.js'
 import { parseFeedItemInput } from './input.js'
-import { listTrash, restoreItem, trashItem } from './trash.js'
+import { findDeleteMatches, listTrash, restoreItem, trashItem } from './trash.js'
 import { loadFixture } from '../testing/fixtures.js'
 
 const db = () => getFirestore()
@@ -30,6 +30,12 @@ function priceItem(day: number, price: number) {
       c._type !== 'PriceHistory' || c.product === 'sku:wh-2000'
   )
   return raw
+}
+
+function withoutKey(raw: Record<string, unknown>) {
+  const copy = { ...raw }
+  delete copy.dedupeKey
+  return copy
 }
 
 const pidOf = (raw: unknown) => parse(raw).value.products[0].productId
@@ -147,5 +153,74 @@ describe('listTrash', () => {
     await trashItem(id, 'owner', NOW)
     await restoreItem(id)
     expect(await listTrash()).toEqual([])
+  })
+})
+
+describe('findDeleteMatches', () => {
+  it('matches by title on any day, ignoring case and spacing', async () => {
+    const { id } = await save(withoutKey(loadFixture('sample-news')))
+    const title = loadFixture('sample-news').title
+    const got = await findDeleteMatches({ title: `  ${title.toUpperCase().replace(/ /g, '  ')} ` })
+    expect(got).toEqual([expect.objectContaining({ id, title, type: 'news', day: '2026-11-15' })])
+  })
+
+  it('without a day the same title on two days is two matches; day narrows it', async () => {
+    const raw = withoutKey(loadFixture('sample-news'))
+    const first = await save(raw)
+    await save({ ...raw, publishedAt: '2026-11-16T09:00:00+09:00' })
+    expect(await findDeleteMatches({ title: raw.title as string })).toHaveLength(2)
+    expect(
+      (await findDeleteMatches({ title: raw.title as string, day: '2026-11-15' })).map((m) => m.id)
+    ).toEqual([first.id])
+  })
+
+  it('a title that only starts the same does not match', async () => {
+    const raw = withoutKey(loadFixture('sample-news'))
+    await save({ ...raw, title: `${raw.title}: part 2` })
+    expect(await findDeleteMatches({ title: raw.title as string })).toEqual([])
+  })
+
+  it('matches an item saved with an explicit dedupeKey by its exact title and day', async () => {
+    const raw = { ...loadFixture('sample-news'), dedupeKey: 'news:custom-key' }
+    const { id } = await save(raw)
+    expect(await findDeleteMatches({ title: raw.title })).toEqual([
+      expect.objectContaining({ id, day: '2026-11-15', dedupeKey: 'news:custom-key' }),
+    ])
+    expect(await findDeleteMatches({ title: raw.title, day: '2026-11-16' })).toEqual([])
+  })
+
+  it('matches by dedupeKey', async () => {
+    const { id } = await save({ ...loadFixture('sample-news'), dedupeKey: 'news:custom-key' })
+    expect(await findDeleteMatches({ dedupeKey: 'news:custom-key' })).toEqual([
+      expect.objectContaining({ id, dedupeKey: 'news:custom-key' }),
+    ])
+    expect(await findDeleteMatches({ dedupeKey: 'news:other-key' })).toEqual([])
+  })
+
+  it('returns every match when the same title exists under two types; type narrows it', async () => {
+    const news = loadFixture('sample-news')
+    await save(news)
+    const research = await save({
+      ...loadFixture('sample-research'),
+      title: news.title,
+      publishedAt: news.publishedAt,
+    })
+    expect(await findDeleteMatches({ title: news.title })).toHaveLength(2)
+    expect(
+      (await findDeleteMatches({ title: news.title, type: 'research' })).map((m) => m.id)
+    ).toEqual([research.id])
+  })
+
+  it('an item found both ways is one match', async () => {
+    const raw = withoutKey(loadFixture('sample-news'))
+    await save(raw)
+    expect(await findDeleteMatches({ title: raw.title as string })).toHaveLength(1)
+  })
+
+  it('ignores trashed items', async () => {
+    const { id } = await save(loadFixture('sample-news'))
+    await trashItem(id, 'owner', NOW)
+    expect(await findDeleteMatches({ title: loadFixture('sample-news').title })).toEqual([])
+    expect(await findDeleteMatches({ dedupeKey: 'news:daily-ai:2026-11-15' })).toEqual([])
   })
 })
