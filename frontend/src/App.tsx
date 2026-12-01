@@ -6,6 +6,7 @@ import { parseRoute, routePath, type Route } from './router'
 import LoginPage from './pages/LoginPage'
 import FeedPage from './pages/FeedPage'
 import ItemPage from './pages/ItemPage'
+import TrashPage from './pages/TrashPage'
 
 const routeFromLocation = () => parseRoute(window.location.pathname, window.location.search)
 
@@ -42,9 +43,9 @@ export default function App() {
           Sign out
         </button>
       </div>
-      {route.page === 'item' ? (
-        <ItemPage key={route.id} id={route.id} navigate={navigate} />
-      ) : (
+      {route.page === 'item' && <ItemPage key={route.id} id={route.id} navigate={navigate} />}
+      {route.page === 'trash' && <TrashPage navigate={navigate} />}
+      {route.page === 'feed' && (
         <FeedPage key={route.type ?? ''} type={route.type} navigate={navigate} />
       )}
     </>

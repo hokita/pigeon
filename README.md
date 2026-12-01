@@ -18,16 +18,17 @@ Muse sends one item (its write-up, sources, optional products with prices) plus 
 
 | Path | What it does |
 | --- | --- |
-| `backend/src/mcp/server.ts`, `guide.ts` | The MCP server: `save_feed_item`, `get_ui_guide`, server instructions, per-call rate limit |
+| `backend/src/mcp/server.ts`, `guide.ts` | The MCP server: `save_feed_item`, `delete_feed_item`, `get_ui_guide`, server instructions, per-call rate limit |
 | `backend/src/items/input.ts` | `save_feed_item` input schema (published to Muse) and parsing: slugs, URLs, prices, dedupe key, content hash |
 | `backend/src/ui/library.ts`, `validate.ts`, `limits.ts` | UI tree allowlist (official assistant-ui schemas, made strict, plus pigeon's caps) and validation |
 | `backend/src/urls.ts` | Link/image URL safety and the generic product identity (`productKey` or canonical URL) |
 | `backend/src/items/store.ts` | The save transaction: full replace on re-save, observations, product fields, stored price change, type counts |
 | `backend/src/items/read.ts`, `routes/items.ts` | Feed, type list and item detail (history up to the item's own observation) over REST |
+| `backend/src/items/trash.ts`, `effects.ts`, `routes/trash.ts` | Trash: moving an item to `trash/{id}` and back (undoing and redoing its prices and type count), the Trash list, and finding the item Muse names |
 | `backend/src/middleware/` | Firebase sign-in + `ALLOWED_EMAILS`, MCP Bearer token (hashed constant-time compare), HTTPS, rate limiter |
 | `frontend/src/generative-ui/` | pigeon's component library, safe Markdown, render guard, fallback tree, `PriceHistory`, vendored CSS |
 | `frontend/src/components/ItemRenderer.tsx` | Migrate → guard → render, with the fallback and an error boundary |
-| `frontend/src/pages/` | Sign-in, feed (type filter, Load more) and item pages |
+| `frontend/src/pages/` | Sign-in, feed (type filter, Load more), item (with Delete) and Trash pages |
 | `fixtures/` | Sample `save_feed_item` inputs shared by every test layer |
 | `e2e/` | Playwright tests of the whole flow against the emulators |
 | `scripts/` | Node pin check, CSS vendoring, local seeding |
@@ -81,6 +82,7 @@ Each package also has `npm run lint`, `npm run format:check` and `npx tsc --noEm
 - **Auth:** `Authorization: Bearer <PIGEON_MCP_TOKEN>`. Missing or wrong tokens get `401` before the body is read. The token is never logged.
 - **Tools:**
   - `save_feed_item` saves one item. Saving again with the same `dedupeKey` replaces it (`updated`), or does nothing if nothing changed (`unchanged`). It returns `{ id, status, uiStatus, uiIssues?, url }`.
+  - `delete_feed_item` moves one item to the Trash, only when the owner asks. It names the item by `dedupeKey`, or by `title` with an optional `type` and `day` (`YYYY-MM-DD`, Tokyo; without it any day matches). It returns `{ status: "trashed", … }`, `{ status: "no_match" }` or, when several items match, `{ status: "ambiguous", matches }` without deleting anything.
   - `get_ui_guide` (read-only) returns the allowed components, limits, examples, a JSON Schema and the item types already in use.
 - **Limits:**
   - 120 tool calls per hour per instance.
@@ -108,7 +110,7 @@ The full reasoning is in the [design doc](docs/superpowers/specs/2026-11-15-pige
 ## Known limitations and future work
 
 - Whether Muse **scheduled tasks** can call custom MCP tools is not verified yet (Bearer auth from a chat is verified). The Muse setup guide and prompts (Phase 4) come later.
-- No delete tool and no editing in the web app.
+- No editing in the web app. Deleting (the item page's Delete button, or Muse's `delete_feed_item`) moves an item to the Trash. It stays there until it is restored: nothing deletes it for good, and there is no "empty trash" button.
 - Product identity is a `productKey` or a generic canonical URL. A shop that puts session IDs in its URLs splits history unless Muse sends a key.
 - If an observation is saved later with an earlier date, already-saved items keep their stored price change.
 - No image proxy: images load straight from their (https) hosts, with no referrer.

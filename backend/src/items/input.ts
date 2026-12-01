@@ -159,14 +159,21 @@ const tokyoDate = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 })
 
+export function tokyoDay(date: Date): string {
+  return tokyoDate.format(date)
+}
+
+export function normalizeTitle(title: string): string {
+  return title.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
 export function defaultDedupeKey(
   type: string,
   title: string,
   publishedAt: Date | null,
   now: Date
 ): string {
-  const normalized = title.trim().toLowerCase().replace(/\s+/g, ' ')
-  return `${type}:${normalized}:${tokyoDate.format(publishedAt ?? now)}`
+  return `${type}:${normalizeTitle(title)}:${tokyoDay(publishedAt ?? now)}`
 }
 
 function stableJson(value: unknown): string {

@@ -16,6 +16,11 @@ vi.mock('../items/store.js', () => ({
   markItemRead: (...a: unknown[]) => markItemRead(...a),
 }))
 
+const trashItem = vi.fn()
+vi.mock('../items/trash.js', () => ({
+  trashItem: (...a: unknown[]) => trashItem(...a),
+}))
+
 import { createItemsRouter, createTypesRouter } from './items.js'
 import { encodeCursor } from '../items/read.js'
 
@@ -40,6 +45,26 @@ describe('items router', () => {
       { type: 'news', count: 1, lastItemAt: '2026-11-15T00:00:00.000Z' },
     ])
     markItemRead.mockResolvedValue(true)
+    trashItem.mockResolvedValue(true)
+  })
+
+  it('DELETE /:id moves the item to trash as the owner', async () => {
+    const res = await request(app()).delete(`/api/items/${ID}`)
+    expect(res.status).toBe(204)
+    expect(res.text).toBe('')
+    expect(trashItem).toHaveBeenCalledWith(ID, 'owner')
+  })
+
+  it('DELETE /:id is 404 for an unknown item', async () => {
+    trashItem.mockResolvedValue(false)
+    const res = await request(app()).delete(`/api/items/${ID}`)
+    expect(res.status).toBe(404)
+    expect(res.body).toEqual({ error: 'Not found' })
+  })
+
+  it('DELETE with a malformed id is 404 without a call', async () => {
+    expect((await request(app()).delete('/api/items/bad-id')).status).toBe(404)
+    expect(trashItem).not.toHaveBeenCalled()
   })
 
   it('POST /:id/read marks the item read', async () => {
@@ -132,7 +157,9 @@ describe('items router', () => {
     expect((await request(a).get(`/api/items/${ID}`)).status).toBe(401)
     expect((await request(a).get('/api/types')).status).toBe(401)
     expect((await request(a).post(`/api/items/${ID}/read`)).status).toBe(401)
+    expect((await request(a).delete(`/api/items/${ID}`)).status).toBe(401)
     expect(markItemRead).not.toHaveBeenCalled()
+    expect(trashItem).not.toHaveBeenCalled()
     expect(listItems).not.toHaveBeenCalled()
     expect(getItem).not.toHaveBeenCalled()
     expect(listTypes).not.toHaveBeenCalled()

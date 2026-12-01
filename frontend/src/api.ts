@@ -1,5 +1,5 @@
 import { auth } from './firebase'
-import type { FeedItemSummary, ItemResponse, ItemType } from './types'
+import type { FeedItemSummary, ItemResponse, ItemType, TrashItem } from './types'
 
 class ApiError extends Error {
   constructor(readonly status: number) {
@@ -7,7 +7,7 @@ class ApiError extends Error {
   }
 }
 
-async function send(path: string, init: { method?: 'POST' } = {}): Promise<Response> {
+async function send(path: string, init: { method?: 'POST' | 'DELETE' } = {}): Promise<Response> {
   const baseUrl = import.meta.env.VITE_API_URL
   if (!baseUrl) throw new Error('VITE_API_URL is not set')
   const user = auth.currentUser
@@ -57,6 +57,18 @@ export const api = {
       if (err instanceof ApiError && err.status === 404) return null
       throw err
     }
+  },
+  deleteItem: async (id: string): Promise<void> => {
+    try {
+      await send(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return
+      throw err
+    }
+  },
+  listTrash: async () => (await request<{ items: TrashItem[] }>('/api/trash')).items,
+  restoreItem: async (id: string): Promise<void> => {
+    await send(`/api/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' })
   },
   markRead: async (id: string): Promise<void> => {
     const marking = send(`/api/items/${encodeURIComponent(id)}/read`, { method: 'POST' })

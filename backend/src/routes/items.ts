@@ -1,15 +1,16 @@
 import { Router, type Request, type RequestHandler, type Response } from 'express'
 import { decodeCursor, getItem, listItems, listTypes } from '../items/read.js'
 import { markItemRead } from '../items/store.js'
+import { trashItem } from '../items/trash.js'
 
 const TYPE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
-const ID_PATTERN = /^i_[0-9a-f]{20}$/
+export const ID_PATTERN = /^i_[0-9a-f]{20}$/
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 50
 
 type Handler = (req: Request, res: Response) => Promise<void>
 
-function guarded(handler: Handler): RequestHandler {
+export function guarded(handler: Handler): RequestHandler {
   return async (req, res) => {
     try {
       await handler(req, res)
@@ -74,6 +75,18 @@ export function createItemsRouter({ userAuth }: { userAuth: RequestHandler }): R
       const id = String(req.params.id)
       const marked = ID_PATTERN.test(id) && (await markItemRead(id))
       if (!marked) {
+        res.status(404).json({ error: 'Not found' })
+        return
+      }
+      res.status(204).end()
+    })
+  )
+  router.delete(
+    '/:id',
+    guarded(async (req, res) => {
+      const id = String(req.params.id)
+      const trashed = ID_PATTERN.test(id) && (await trashItem(id, 'owner'))
+      if (!trashed) {
         res.status(404).json({ error: 'Not found' })
         return
       }

@@ -2,8 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import type { ItemResponse } from '../types'
 
-const { getItem, markRead } = vi.hoisted(() => ({ getItem: vi.fn(), markRead: vi.fn() }))
-vi.mock('../api', () => ({ api: { getItem, markRead } }))
+const { getItem, markRead, deleteItem } = vi.hoisted(() => ({
+  getItem: vi.fn(),
+  markRead: vi.fn(),
+  deleteItem: vi.fn(),
+}))
+vi.mock('../api', () => ({ api: { getItem, markRead, deleteItem } }))
 
 import ItemPage from './ItemPage'
 import { pullDown } from '../testing/pull'
@@ -353,5 +357,59 @@ describe('ItemPage marks the item read', () => {
     pullDown(200)
     await screen.findByRole('heading', { level: 1, name: 'Heat pumps v2' })
     await waitFor(() => expect(markRead).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('ItemPage delete', () => {
+  it('asks before deleting and goes to the feed after', async () => {
+    getItem.mockResolvedValue(response())
+    deleteItem.mockResolvedValue(undefined)
+    render(<ItemPage id={ID} navigate={navigate} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    expect(deleteItem).not.toHaveBeenCalled()
+    const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
+    expect(confirm).toHaveTextContent('Move to Trash?')
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Move to Trash' }))
+    expect(deleteItem).toHaveBeenCalledWith(ID)
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ page: 'feed' }))
+  })
+
+  it('Cancel keeps the item', async () => {
+    getItem.mockResolvedValue(response())
+    render(<ItemPage id={ID} navigate={navigate} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('group', { name: 'Move to Trash?' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    expect(deleteItem).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('buttons are disabled while the delete is in flight', async () => {
+    getItem.mockResolvedValue(response())
+    deleteItem.mockReturnValue(new Promise(() => undefined))
+    render(<ItemPage id={ID} navigate={navigate} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }))
+    expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  })
+
+  it('a failed delete stays on the page with an error', async () => {
+    getItem.mockResolvedValue(response())
+    deleteItem.mockRejectedValue(new Error('500'))
+    render(<ItemPage id={ID} navigate={navigate} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't move this item to Trash.")
+    expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeEnabled()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('a missing item has no Delete button', async () => {
+    getItem.mockResolvedValue(null)
+    render(<ItemPage id={ID} navigate={navigate} />)
+    await screen.findByText("This item doesn't exist.")
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 })

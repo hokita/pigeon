@@ -66,7 +66,7 @@ export type SaveResult = {
   url: string
 }
 
-export async function saveItem(input: object, overrides: object = {}): Promise<SaveResult> {
+async function callTool(name: string, args: Record<string, unknown>): Promise<string> {
   const client = new Client({ name: 'e2e', version: '0' })
   await client.connect(
     new StreamableHTTPClientTransport(new URL(MCP_URL), {
@@ -74,14 +74,19 @@ export async function saveItem(input: object, overrides: object = {}): Promise<S
     })
   )
   try {
-    const result = await client.callTool({
-      name: 'save_feed_item',
-      arguments: { ...input, ...overrides },
-    })
+    const result = await client.callTool({ name, arguments: args })
     const text = (result.content as { type: string; text: string }[])[0].text
     if (result.isError) throw new Error(text)
-    return JSON.parse(text)
+    return text
   } finally {
     await client.close()
   }
+}
+
+export async function saveItem(input: object, overrides: object = {}): Promise<SaveResult> {
+  return JSON.parse(await callTool('save_feed_item', { ...input, ...overrides }))
+}
+
+export async function deleteItem(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return JSON.parse(await callTool('delete_feed_item', args))
 }

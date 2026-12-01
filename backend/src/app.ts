@@ -5,6 +5,7 @@ import { apiTokenAuth, apiTokenMatcher } from './middleware/apiToken.js'
 import { requireHttps } from './middleware/https.js'
 import { createRateLimiter } from './middleware/rateLimit.js'
 import { createItemsRouter, createTypesRouter } from './routes/items.js'
+import { createTrashRouter } from './routes/trash.js'
 import { createMcpRequestHandler } from './mcp/server.js'
 
 const MCP_CALLS_PER_HOUR = 120
@@ -22,6 +23,7 @@ export function createApp({ mcpToken, frontendUrl }: AppDeps = {}) {
   app.use('/api', express.json({ limit: '100kb' }))
   app.use('/api/items', createItemsRouter({ userAuth: authMiddleware }))
   app.use('/api/types', createTypesRouter({ userAuth: authMiddleware }))
+  app.use('/api/trash', createTrashRouter({ userAuth: authMiddleware }))
 
   const matches = apiTokenMatcher(mcpToken)
   const limiter = createRateLimiter({ limit: MCP_CALLS_PER_HOUR, windowMs: 60 * 60 * 1000 })

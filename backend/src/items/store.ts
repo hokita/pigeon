@@ -1,20 +1,13 @@
 import { createHash } from 'node:crypto'
 import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore'
-import type { FeedItemInput, FeedProductInput, UiResult } from './input.js'
+import { normalizeTitle, type FeedItemInput, type UiResult } from './input.js'
+import { prepareProducts, prepareTypeCount, type Observation } from './effects.js'
 
 export type SaveStatus = 'created' | 'updated' | 'unchanged'
 export type PriceChange = { amount: number; percent: number }
 
 export function itemIdFor(dedupeKey: string): string {
   return 'i_' + createHash('sha256').update(dedupeKey).digest('hex').slice(0, 20)
-}
-
-type Observation = {
-  itemId: string
-  price: number
-  observedAt: Timestamp
-  createdAt: Timestamp
-  sourceUrl: string
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10
@@ -28,17 +21,6 @@ function changeFor(obs: Observation[], mine: Observation): PriceChange | undefin
   if (!previous) return undefined
   const amount = mine.price - previous.price
   return { amount, percent: previous.price === 0 ? 0 : round1((amount / previous.price) * 100) }
-}
-
-function productFields(p: FeedProductInput): DocumentData {
-  return {
-    identity: p.productKey ? 'key' : 'url',
-    ...(p.productKey && { productKey: p.productKey }),
-    canonicalUrl: p.canonicalUrl,
-    name: p.name,
-    ...(p.retailer && { retailer: p.retailer }),
-    ...(p.imageUrl && { imageUrl: p.imageUrl }),
-  }
 }
 
 export async function saveFeedItem(
@@ -55,65 +37,23 @@ export async function saveFeedItem(
     const existing = existingSnap.data()
     if (existing && existing.contentHash === input.contentHash) return 'unchanged'
 
-    const newProducts = new Map(input.products.map((p) => [p.productId, p]))
     const oldIds: string[] = (existing?.products ?? []).map(
       (p: { productId: string }) => p.productId
     )
-    const touched = [...new Set([...oldIds, ...newProducts.keys()])]
-    const productSnaps = await Promise.all(touched.map((pid) => tx.get(db.doc(`products/${pid}`))))
-    const obsSnaps = await Promise.all(
-      touched.map((pid) => tx.get(db.collection(`products/${pid}/observations`)))
-    )
-    const typeIds = [...new Set([input.type, ...(existing ? [existing.type as string] : [])])]
-    const typeSnaps = new Map(
-      await Promise.all(typeIds.map(async (t) => [t, await tx.get(db.doc(`types/${t}`))] as const))
-    )
-
-    const itemProducts: DocumentData[] = []
-    touched.forEach((pid, i) => {
-      const productRef = db.doc(`products/${pid}`)
-      const obsRef = db.doc(`products/${pid}/observations/${id}`)
-      const others = obsSnaps[i].docs
-        .map((d) => d.data() as Observation)
-        .filter((o) => o.itemId !== id)
-      const p = newProducts.get(pid)
-      if (!p) {
-        tx.delete(obsRef)
-      }
-      const mine: Observation | undefined = p && {
-        itemId: id,
-        price: p.price,
-        observedAt: Timestamp.fromDate(p.observedAt),
-        sourceUrl: p.url,
-        createdAt:
-          (obsSnaps[i].docs.find((d) => d.id === id)?.get('createdAt') as Timestamp | undefined) ??
-          now,
-      }
-      const all = mine ? [...others, mine] : others
-      if (all.length === 0) {
-        tx.delete(productRef)
-        return
-      }
-      const byTime = [...all].sort((a, b) => a.observedAt.toMillis() - b.observedAt.toMillis())
-      const last = byTime[byTime.length - 1]
-      tx.set(productRef, {
-        ...(p ? productFields(p) : productSnaps[i].data()),
-        lastPrice: last.price,
-        lastObservedAt: last.observedAt,
-        firstObservedAt: byTime[0].observedAt,
-      })
-      if (mine) tx.set(obsRef, mine)
+    const products = await prepareProducts(tx, id, oldIds, input.products, now)
+    const types = await prepareTypeCount(tx, {
+      remove: existing?.type as string | undefined,
+      add: input.type,
+      lastItemAt: now,
     })
 
-    for (const p of input.products) {
-      const i = touched.indexOf(p.productId)
-      const others = obsSnaps[i].docs.map((d) => d.data() as Observation)
-      const change = changeFor(others, {
+    const itemProducts: DocumentData[] = input.products.map((p) => {
+      const change = changeFor(products.othersFor(p.productId), {
         itemId: id,
         price: p.price,
         observedAt: Timestamp.fromDate(p.observedAt),
       } as Observation)
-      itemProducts.push({
+      return {
         productId: p.productId,
         ...(p.productKey && { productKey: p.productKey }),
         name: p.name,
@@ -125,27 +65,18 @@ export async function saveFeedItem(
         ...(p.retailer && { retailer: p.retailer }),
         observedAt: Timestamp.fromDate(p.observedAt),
         ...(change && { change }),
-      })
-    }
-
-    const count = (t: string) => (typeSnaps.get(t)?.get('count') as number | undefined) ?? 0
-    if (existing && existing.type !== input.type) {
-      const left = count(existing.type) - 1
-      if (left <= 0) tx.delete(db.doc(`types/${existing.type}`))
-      else tx.update(db.doc(`types/${existing.type}`), { count: left })
-    }
-    const added = !existing || existing.type !== input.type ? 1 : 0
-    tx.set(db.doc(`types/${input.type}`), {
-      type: input.type,
-      count: count(input.type) + added,
-      lastItemAt: now,
+      }
     })
+
+    products.commit()
+    types.commit()
 
     const storedUi = ui.status === 'valid' ? ui.ui : null
     tx.set(itemRef, {
       uiJson: storedUi ? JSON.stringify(storedUi) : null,
       type: input.type,
       title: input.title,
+      titleKey: normalizeTitle(input.title),
       summary: input.summary,
       content: input.content,
       products: itemProducts,
@@ -159,6 +90,7 @@ export async function saveFeedItem(
       origin: 'mcp',
       unread: true,
     })
+    tx.delete(db.doc(`trash/${id}`))
     return existing ? 'updated' : 'created'
   })
   return { id, status }

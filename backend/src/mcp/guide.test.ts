@@ -71,6 +71,9 @@ describe('get_ui_guide examples', () => {
     expect(guide).toContain('（出典：…）')
     expect(guide).toContain("Don't repeat a tab's name as a heading inside it")
     expect(guide).toContain('Always send ui.')
+    expect(guide).toContain(
+      'Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash, where the owner can restore it.'
+    )
     expect(guide).toContain('### digest')
   })
 })

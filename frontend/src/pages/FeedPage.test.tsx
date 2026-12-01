@@ -6,6 +6,8 @@ const { listItems, listTypes } = vi.hoisted(() => ({ listItems: vi.fn(), listTyp
 vi.mock('../api', () => ({ api: { listItems, listTypes } }))
 
 import FeedPage from './FeedPage'
+
+const cardLinks = async () => within(await screen.findByRole('list')).getAllByRole('link')
 import { pullDown } from '../testing/pull'
 
 const item = (id: string, over: Partial<FeedItemSummary> = {}): FeedItemSummary => ({
@@ -38,7 +40,7 @@ describe('FeedPage', () => {
       nextCursor: null,
     })
     render(<FeedPage navigate={navigate} />)
-    const [unread, read] = await screen.findAllByRole('link')
+    const [unread, read] = await cardLinks()
     expect(within(unread).getByTestId('unread-dot')).toBeInTheDocument()
     expect(unread).toHaveAccessibleName(/Unread:\s*Title i_a/)
     expect(within(unread).getByRole('heading')).toHaveClass('font-bold')
@@ -61,7 +63,7 @@ describe('FeedPage', () => {
 
   it('renders items newest first as given', async () => {
     render(<FeedPage navigate={navigate} />)
-    const links = await screen.findAllByRole('link')
+    const links = await cardLinks()
     expect(links.map((l) => l.textContent)).toEqual([
       expect.stringContaining('Title i_a'),
       expect.stringContaining('Title i_b'),
@@ -72,7 +74,7 @@ describe('FeedPage', () => {
 
   it('clicking a card navigates', async () => {
     render(<FeedPage navigate={navigate} />)
-    fireEvent.click((await screen.findAllByRole('link'))[0])
+    fireEvent.click((await cardLinks())[0])
     expect(navigate).toHaveBeenCalledWith({ page: 'item', id: 'i_a' })
   })
 
@@ -174,7 +176,36 @@ async function settle(promise: Promise<unknown>) {
 const types = (...names: string[]) =>
   names.map((type) => ({ type, count: 1, lastItemAt: '2026-11-15T00:00:00.000Z' }))
 
+describe('FeedPage Trash link', () => {
+  it('opens the trash', async () => {
+    render(<FeedPage navigate={navigate} />)
+    await screen.findByText('Title i_a')
+    const link = screen.getByRole('link', { name: 'Trash' })
+    expect(link).toHaveAttribute('href', '/trash')
+    fireEvent.click(link)
+    expect(navigate).toHaveBeenCalledWith({ page: 'trash' })
+  })
+
+  it('is there when the feed is empty or failed', async () => {
+    listItems.mockRejectedValueOnce(new Error('x'))
+    render(<FeedPage navigate={navigate} />)
+    await screen.findByRole('alert')
+    expect(screen.getByRole('link', { name: 'Trash' })).toBeInTheDocument()
+  })
+})
+
 describe('FeedPage pull to refresh', () => {
+  it('a pull drops an item Muse trashed', async () => {
+    listItems
+      .mockResolvedValueOnce({ items: [item('i_a'), item('i_b')], nextCursor: null })
+      .mockResolvedValueOnce({ items: [item('i_b')], nextCursor: null })
+    render(<FeedPage navigate={navigate} />)
+    await screen.findByText('Title i_a')
+    pullDown(200)
+    await waitFor(() => expect(screen.queryByText('Title i_a')).toBeNull())
+    expect(screen.getByText('Title i_b')).toBeInTheDocument()
+  })
+
   it('a pull shows an item Muse re-saved as unread', async () => {
     listItems
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: null })
