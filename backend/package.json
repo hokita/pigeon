@@ -17,7 +17,7 @@
     "seed": "node ../scripts/seed-local.mjs"
   },
   "volta": {
-    "node": "26.13.1"
+    "node": "26.15.0"
   },
   "dependencies": {
     "@assistant-ui/generative-ui": "0.0.11",

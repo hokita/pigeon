@@ -37,7 +37,7 @@ Muse sends one item (its write-up, sources, optional products with prices) plus 
 
 Everything runs locally against the Firebase emulators; no cloud project is needed.
 
-**Prerequisites:** Node 26.13.1 (pinned with [Volta](https://volta.sh)) and Java 21 for the Firebase emulators.
+**Prerequisites:** Node 26.15.0 (pinned with [Volta](https://volta.sh)) and Java 21 for the Firebase emulators.
 
 ```sh
 # 1. Install
@@ -69,7 +69,7 @@ cd backend && npm run test:db   # Firestore emulator tests (Java 21)
 cd frontend && npm test         # component tests (Vitest + Testing Library)
 cd e2e && npm ci && npx playwright install chromium && CI=1 npm test   # full flow, starts its own servers
 cd e2e && npm run test:servers-stopped                                  # nothing left listening
-scripts/check-node-pins.sh                                                       # every Node pin is 26.13.1 (Dockerfile base digest-pinned)
+scripts/check-node-pins.sh                                                       # every Node pin is 26.15.0 (Dockerfile base digest-pinned)
 python3 .github/scripts/check_action_pins.py .github/workflows                   # every GitHub Action is pinned by commit SHA (needs PyYAML from .github/scripts/requirements-pins.txt)
 node scripts/node-security.mjs --current "$(node --version)" --index index.json  # deployed Node is not behind a security release
 ```
