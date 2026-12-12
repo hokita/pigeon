@@ -179,3 +179,45 @@ describe('unread', () => {
     expect((await getItem(id))!.item.unread).toBe(false)
   })
 })
+
+describe('listItems unread filter', () => {
+  it('unread: true lists only unread items, newest first', async () => {
+    const news = await save(loadFixture('sample-news'))
+    const research = await save(loadFixture('sample-research'))
+    const price = await save(loadFixture('sample-price-drop'))
+    await markItemRead(price.id)
+    const { items } = await listItems({ unread: true, limit: 20 })
+    expect(items.map((i) => i.id)).toEqual([research.id, news.id])
+  })
+
+  it('unread: true finds unread items behind read ones and pages through them', async () => {
+    const a = await save(loadFixture('sample-news'))
+    const b = await save(loadFixture('sample-research'))
+    const c = await save(loadFixture('sample-price-drop'))
+    await markItemRead(c.id)
+    const first = await listItems({ unread: true, limit: 1 })
+    expect(first.items.map((i) => i.id)).toEqual([b.id])
+    expect(first.nextCursor).not.toBeNull()
+    const second = await listItems({ unread: true, limit: 1, cursor: first.nextCursor! })
+    expect(second.items.map((i) => i.id)).toEqual([a.id])
+    expect(second.nextCursor).toBeNull()
+  })
+
+  it('unread and type combine', async () => {
+    await save(loadFixture('sample-news'))
+    const readResearch = await save(loadFixture('sample-research'))
+    await markItemRead(readResearch.id)
+    const again = loadFixture('sample-research')
+    again.dedupeKey = `${again.dedupeKey}-again`
+    again.title = `${again.title} again`
+    const unreadResearch = await save(again)
+    const { items } = await listItems({ type: 'research', unread: true, limit: 20 })
+    expect(items.map((i) => i.id)).toEqual([unreadResearch.id])
+  })
+
+  it('a doc without the unread field is not listed as unread', async () => {
+    const { id } = await save(loadFixture('sample-news'))
+    await getFirestore().doc(`items/${id}`).update({ unread: FieldValue.delete() })
+    expect((await listItems({ unread: true, limit: 20 })).items).toEqual([])
+  })
+})

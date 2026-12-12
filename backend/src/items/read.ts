@@ -81,6 +81,7 @@ function summaryOf(id: string, d: DocumentData): FeedItemSummary {
 
 export async function listItems(opts: {
   type?: string
+  unread?: boolean
   limit: number
   cursor?: string
 }): Promise<{ items: FeedItemSummary[]; nextCursor: string | null }> {
@@ -89,6 +90,7 @@ export async function listItems(opts: {
     .orderBy('createdAt', 'desc')
     .orderBy(FieldPath.documentId(), 'desc')
   if (opts.type) query = query.where('type', '==', opts.type)
+  if (opts.unread) query = query.where('unread', '==', true)
   const cursor = opts.cursor ? decodeCursor(opts.cursor) : null
   if (cursor) query = query.startAfter(Timestamp.fromDate(new Date(cursor.createdAt)), cursor.id)
   const snap = await query.limit(opts.limit + 1).get()
