@@ -14,9 +14,18 @@ vi.mock('firebase/auth', () => ({
 vi.mock('./firebase', () => ({ auth: {} }))
 vi.mock('./pages/LoginPage', () => ({ default: () => <div>login page</div> }))
 vi.mock('./pages/FeedPage', () => ({
-  default: ({ type, navigate }: { type?: string; navigate: (r: Route) => void }) => (
+  default: ({
+    type,
+    unread,
+    navigate,
+  }: {
+    type?: string
+    unread?: boolean
+    navigate: (r: Route) => void
+  }) => (
     <div>
       feed page {type ?? 'all'}
+      {unread && ' unread'}
       <button onClick={() => navigate({ page: 'item', id: 'i_0123456789abcdef0123' })}>open</button>
     </div>
   ),
@@ -61,6 +70,13 @@ describe('App', () => {
     signedIn()
     render(<App />)
     expect(screen.getByText('feed page news')).toBeInTheDocument()
+  })
+
+  it('passes unread from the URL to the feed', () => {
+    window.history.replaceState(null, '', '/?type=news&unread=1')
+    signedIn()
+    render(<App />)
+    expect(screen.getByText('feed page news unread')).toBeInTheDocument()
   })
 
   it('navigates to an item and follows back', () => {

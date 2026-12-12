@@ -46,7 +46,12 @@ export default function App() {
       {route.page === 'item' && <ItemPage key={route.id} id={route.id} navigate={navigate} />}
       {route.page === 'trash' && <TrashPage navigate={navigate} />}
       {route.page === 'feed' && (
-        <FeedPage key={route.type ?? ''} type={route.type} navigate={navigate} />
+        <FeedPage
+          key={routePath(route)}
+          type={route.type}
+          unread={route.unread}
+          navigate={navigate}
+        />
       )}
     </>
   )

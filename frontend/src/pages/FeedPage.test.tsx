@@ -81,7 +81,9 @@ describe('FeedPage', () => {
   it('the filter shows one button per type from listTypes', async () => {
     render(<FeedPage navigate={navigate} />)
     await screen.findByRole('button', { name: 'price-watch' })
-    const names = screen.getAllByRole('button').map((b) => b.textContent)
+    const names = within(screen.getByRole('navigation', { name: 'Filter by type' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent)
     expect(names.slice(0, 3)).toEqual(['All', 'price-watch', 'news'])
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -191,6 +193,79 @@ describe('FeedPage Trash link', () => {
     render(<FeedPage navigate={navigate} />)
     await screen.findByRole('alert')
     expect(screen.getByRole('link', { name: 'Trash' })).toBeInTheDocument()
+  })
+})
+
+describe('FeedPage unread filter', () => {
+  const unreadButton = () => screen.findByRole('button', { name: 'Unread' })
+
+  it('is off by default and loads everything', async () => {
+    render(<FeedPage navigate={navigate} />)
+    expect(await unreadButton()).toHaveAttribute('aria-pressed', 'false')
+    expect(listItems).toHaveBeenCalledWith({})
+  })
+
+  it('turning it on navigates to the unread feed', async () => {
+    render(<FeedPage navigate={navigate} />)
+    fireEvent.click(await unreadButton())
+    expect(navigate).toHaveBeenCalledWith({ page: 'feed', unread: true })
+  })
+
+  it('turning it on keeps the type', async () => {
+    render(<FeedPage type="news" navigate={navigate} />)
+    fireEvent.click(await unreadButton())
+    expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news', unread: true })
+  })
+
+  it('when on, it is pressed and loads unread items only', async () => {
+    render(<FeedPage unread navigate={navigate} />)
+    expect(await unreadButton()).toHaveAttribute('aria-pressed', 'true')
+    expect(listItems).toHaveBeenCalledWith({ unread: true })
+  })
+
+  it('turning it off keeps the type', async () => {
+    render(<FeedPage type="news" unread navigate={navigate} />)
+    fireEvent.click(await unreadButton())
+    expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news' })
+  })
+
+  it('turning it off without a type goes to the whole feed', async () => {
+    render(<FeedPage unread navigate={navigate} />)
+    fireEvent.click(await unreadButton())
+    expect(navigate).toHaveBeenCalledWith({ page: 'feed' })
+  })
+
+  it('type chips keep it on', async () => {
+    render(<FeedPage unread navigate={navigate} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'news' }))
+    expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news', unread: true })
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(navigate).toHaveBeenLastCalledWith({ page: 'feed', unread: true })
+  })
+
+  it('Load more keeps unread', async () => {
+    listItems
+      .mockResolvedValueOnce({ items: [item('i_a', { unread: true })], nextCursor: 'c2' })
+      .mockResolvedValueOnce({ items: [item('i_b', { unread: true })], nextCursor: null })
+    render(<FeedPage unread navigate={navigate} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+    await screen.findByText('Title i_b')
+    expect(listItems).toHaveBeenLastCalledWith({ unread: true, cursor: 'c2' })
+  })
+
+  it('a pull refetches with the type and unread', async () => {
+    render(<FeedPage type="news" unread navigate={navigate} />)
+    await screen.findByText('Title i_a')
+    pullDown(200)
+    await waitFor(() => expect(listItems).toHaveBeenCalledTimes(2))
+    expect(listItems).toHaveBeenLastCalledWith({ type: 'news', unread: true })
+  })
+
+  it('shows its own empty text', async () => {
+    listItems.mockResolvedValue({ items: [], nextCursor: null })
+    render(<FeedPage unread navigate={navigate} />)
+    expect(await screen.findByText('No unread items.')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing yet. Items Muse saves show up here.')).toBeNull()
   })
 })
 
