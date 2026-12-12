@@ -38,6 +38,12 @@ describe('api', () => {
     expect(result).toEqual({ items: [], nextCursor: null })
   })
 
+  it('listItems sends unread=1 after the type', async () => {
+    mockFetch.mockResolvedValue(ok({ items: [], nextCursor: null }))
+    await api.listItems({ type: 'news', unread: true })
+    expect(mockFetch.mock.calls[0][0]).toBe('http://api.test/api/items?type=news&unread=1')
+  })
+
   it('listItems without filters calls /api/items', async () => {
     mockFetch.mockResolvedValue(ok({ items: [], nextCursor: null }))
     await api.listItems({})

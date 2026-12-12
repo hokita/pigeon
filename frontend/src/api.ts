@@ -39,10 +39,19 @@ async function marksSettledOrTimeout(): Promise<void> {
 }
 
 export const api = {
-  listItems: async ({ type, cursor }: { type?: string; cursor?: string }) => {
+  listItems: async ({
+    type,
+    unread,
+    cursor,
+  }: {
+    type?: string
+    unread?: boolean
+    cursor?: string
+  }) => {
     await marksSettledOrTimeout()
     const params = new URLSearchParams()
     if (type) params.set('type', type)
+    if (unread) params.set('unread', '1')
     if (cursor) params.set('cursor', cursor)
     const query = params.toString()
     return request<{ items: FeedItemSummary[]; nextCursor: string | null }>(
