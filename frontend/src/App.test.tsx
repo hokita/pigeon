@@ -31,7 +31,12 @@ vi.mock('./pages/FeedPage', () => ({
   ),
 }))
 vi.mock('./pages/ItemPage', () => ({
-  default: ({ id }: { id: string }) => <div>item page {id}</div>,
+  default: ({ id, feed, navigate }: { id: string; feed: Route; navigate: (r: Route) => void }) => (
+    <div>
+      item page {id}
+      <button onClick={() => navigate(feed)}>back</button>
+    </div>
+  ),
 }))
 
 vi.mock('./pages/TrashPage', () => ({ default: () => <div>trash page</div> }))
@@ -90,6 +95,36 @@ describe('App', () => {
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     expect(screen.getByText('feed page all')).toBeInTheDocument()
+  })
+
+  it('back from an item returns to the filtered feed it was opened from', () => {
+    window.history.replaceState(null, '', '/?type=news&unread=1')
+    signedIn()
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'open' }))
+    fireEvent.click(screen.getByRole('button', { name: 'back' }))
+    expect(window.location.search).toBe('?type=news&unread=1')
+    expect(screen.getByText('feed page news unread')).toBeInTheDocument()
+  })
+
+  it('back from an item opened directly goes to the whole feed', () => {
+    window.history.replaceState(null, '', '/items/i_0123456789abcdef0123')
+    signedIn()
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'back' }))
+    expect(window.location.pathname + window.location.search).toBe('/')
+  })
+
+  it('a feed reached with browser back is the one the next item returns to', () => {
+    signedIn()
+    render(<App />)
+    act(() => {
+      window.history.replaceState(null, '', '/?unread=1')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'open' }))
+    fireEvent.click(screen.getByRole('button', { name: 'back' }))
+    expect(window.location.search).toBe('?unread=1')
   })
 
   it('shows the trash at /trash', () => {

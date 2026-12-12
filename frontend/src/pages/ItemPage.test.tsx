@@ -155,6 +155,16 @@ describe('ItemPage', () => {
     fireEvent.click(await screen.findByRole('link', { name: '← Feed' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed' })
   })
+
+  it('back link returns to the filtered feed it came from', async () => {
+    getItem.mockResolvedValue(response())
+    const feed = { page: 'feed', type: 'news', unread: true } as const
+    render(<ItemPage id={ID} feed={feed} navigate={navigate} />)
+    const back = await screen.findByRole('link', { name: '← Feed' })
+    expect(back).toHaveAttribute('href', '/?type=news&unread=1')
+    fireEvent.click(back)
+    expect(navigate).toHaveBeenCalledWith(feed)
+  })
 })
 
 function deferred<T>() {
@@ -372,6 +382,17 @@ describe('ItemPage delete', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: 'Move to Trash' }))
     expect(deleteItem).toHaveBeenCalledWith(ID)
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ page: 'feed' }))
+  })
+
+  it('after deleting it returns to the filtered feed it came from', async () => {
+    getItem.mockResolvedValue(response())
+    deleteItem.mockResolvedValue(undefined)
+    const feed = { page: 'feed', unread: true } as const
+    render(<ItemPage id={ID} feed={feed} navigate={navigate} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Move to Trash' }))
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(feed))
   })
 
   it('Cancel keeps the item', async () => {
