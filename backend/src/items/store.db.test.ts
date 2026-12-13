@@ -250,7 +250,12 @@ describe('saveFeedItem', () => {
     const legacy = await saveFeedItem({ ...value, type: 'note' }, ui)
     const type = async (t: string) => (await db().doc(`types/${t}`).get()).data()
     expect((await type('note'))!.count).toBe(1)
-    const relabelled = await saveFeedItem({ ...value, type: 'research' }, ui)
+    const resave = parse({
+      ...loadFixture('sample-news'),
+      dedupeKey: value.dedupeKey,
+      type: 'research',
+    })
+    const relabelled = await saveFeedItem(resave.value, resave.ui)
     expect(relabelled).toEqual({ id: legacy.id, status: 'updated' })
     expect((await db().doc(`items/${legacy.id}`).get()).get('type')).toBe('research')
     expect(await type('note')).toBeUndefined()
