@@ -174,6 +174,20 @@ describe('snippetFor', () => {
     expect(snippet).not.toContain('](')
   })
 
+  it('finds a half-width kana match that searchableText finds', () => {
+    const doc = { ...storedWith(null, 'ワイヤレス ﾍｯﾄﾞﾎﾝ WH-2000 が値下げ'), uiJson: null }
+    const terms = parseQuery('ヘッドホン')!
+    expect(matchesAll(searchableText(doc), terms)).toBe(true)
+    expect(snippetFor(doc, terms)).toContain('ﾍｯﾄﾞﾎﾝ')
+  })
+
+  it('keeps a base character together with a following combining mark', () => {
+    const doc = { ...storedWith(null, 'Cafe\u0301 menu'), uiJson: null }
+    const terms = parseQuery('café')!
+    expect(matchesAll(searchableText(doc), terms)).toBe(true)
+    expect(snippetFor(doc, terms)).toContain('Cafe\u0301')
+  })
+
   it('is undefined when a term is in the title or summary', () => {
     expect(snippetFor(storedNews(), ['lumen'])).toBeUndefined()
   })

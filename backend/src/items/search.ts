@@ -86,10 +86,21 @@ export function matchesAll(text: { head: string; body: string }, terms: string[]
   return terms.every((t) => text.head.includes(t) || text.body.includes(t))
 }
 
+const MARK = /^[\p{M}\uFF9E\uFF9F]$/u
+
+function foldUnits(text: string): string[] {
+  const units: string[] = []
+  for (const c of text) {
+    if (units.length > 0 && MARK.test(c)) units[units.length - 1] += c
+    else units.push(c)
+  }
+  return units
+}
+
 export function snippetFor(doc: DocumentData, terms: string[]): string | undefined {
   const head = fold(`${doc.title ?? ''} ${doc.summary ?? ''}`)
   if (terms.some((t) => head.includes(t))) return undefined
-  const chars = Array.from(bodyParts(doc).join(' ').replace(/\s+/g, ' ').trim())
+  const chars = foldUnits(bodyParts(doc).join(' ').replace(/\s+/g, ' ').trim())
   let folded = ''
   const origin: number[] = []
   chars.forEach((c, i) => {

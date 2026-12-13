@@ -1,6 +1,6 @@
 export const MAX_QUERY_TERMS = 5
 
-const HALF_WIDTH_SOUND_MARK = /^[ﾞﾟ]$/
+const MARK = /^[\p{M}\uFF9E\uFF9F]$/u
 
 export function fold(s: string): string {
   return s.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
@@ -17,7 +17,7 @@ function units(text: string): Unit[] {
   let at = 0
   for (const c of text) {
     const last = out[out.length - 1]
-    if (last && HALF_WIDTH_SOUND_MARK.test(c)) last.end += c.length
+    if (last && MARK.test(c)) last.end += c.length
     else out.push({ start: at, end: at + c.length })
     at += c.length
   }

@@ -31,6 +31,10 @@ describe('highlightRanges', () => {
     expect(highlightRanges('ﾍｯﾄﾞﾎﾝ', 'ド')).toEqual([[2, 4]])
   })
 
+  it('keeps a base character together with a following combining mark', () => {
+    expect(highlightRanges('Cafe\u0301 menu', 'café')).toEqual([[0, 5]])
+  })
+
   it('merges overlapping ranges', () => {
     expect(highlightRanges('abcde', 'abc bcd')).toEqual([[0, 4]])
   })
