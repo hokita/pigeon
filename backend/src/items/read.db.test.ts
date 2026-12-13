@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { FieldValue, getFirestore } from 'firebase-admin/firestore'
-import { decodeCursor, encodeCursor, getItem, listItems, listTypes } from './read.js'
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { decodeCursor, encodeCursor, getItem, listItems, listTypes, SEARCH_BUDGET } from './read.js'
 import { markItemRead, saveFeedItem } from './store.js'
 import { parseFeedItemInput } from './input.js'
 import { loadFixture } from '../testing/fixtures.js'
+import { trashItem } from './trash.js'
 
 async function save(raw: unknown) {
   const res = parseFeedItemInput(raw, new Date('2026-11-20T00:00:00Z'))
@@ -219,5 +220,103 @@ describe('listItems unread filter', () => {
     const { id } = await save(loadFixture('sample-news'))
     await getFirestore().doc(`items/${id}`).update({ unread: FieldValue.delete() })
     expect((await listItems({ unread: true, limit: 20 })).items).toEqual([])
+  })
+})
+
+function note(
+  key: string,
+  over: { type?: string; title?: string; summary?: string; markdown?: string }
+) {
+  const raw = loadFixture('sample-news')
+  raw.dedupeKey = `${over.type ?? 'news'}:${key}`
+  raw.type = over.type ?? 'news'
+  raw.title = over.title ?? `Note ${key}`
+  raw.summary = over.summary ?? `Summary of ${key}.`
+  raw.content = { markdown: over.markdown ?? `Body of ${key}.`, sources: [] }
+  raw.ui.root.children = [{ _type: 'Text', value: `Tree text of ${key}` }]
+  return raw
+}
+
+describe('listItems with terms', () => {
+  it('finds items by title, Markdown and ui text, newest first', async () => {
+    const a = await save(note('alpha', { markdown: 'The zephyr keyword lives here.' }))
+    const b = await save(note('beta', { title: 'Zephyr in the title' }))
+    await save(note('gamma', {}))
+    const byWord = await listItems({ terms: ['zephyr'], limit: 20 })
+    expect(byWord.items.map((i) => i.id)).toEqual([b.id, a.id])
+    const byTree = await listItems({ terms: ['tree text of gamma'], limit: 20 })
+    expect(byTree.items).toHaveLength(1)
+    expect(byTree.nextCursor).toBeNull()
+  })
+
+  it('adds a snippet only when the match is outside title and summary', async () => {
+    await save(note('alpha', { markdown: 'Intro. The zephyr keyword lives here.' }))
+    await save(note('beta', { title: 'Zephyr in the title' }))
+    const { items } = await listItems({ terms: ['zephyr'], limit: 20 })
+    expect(items[0].snippet).toBeUndefined()
+    expect(items[1].snippet).toContain('zephyr keyword')
+  })
+
+  it('needs every term', async () => {
+    await save(note('alpha', { markdown: 'zephyr only' }))
+    const both = await save(note('beta', { markdown: 'zephyr and 値下げ' }))
+    const { items } = await listItems({ terms: ['zephyr', '値下げ'], limit: 20 })
+    expect(items.map((i) => i.id)).toEqual([both.id])
+  })
+
+  it('combines terms with type and unread', async () => {
+    const readNews = await save(note('alpha', { markdown: 'zephyr' }))
+    const unreadNews = await save(note('beta', { markdown: 'zephyr' }))
+    await save(note('gamma', { type: 'research', markdown: 'zephyr' }))
+    await markItemRead(readNews.id)
+    const { items } = await listItems({ terms: ['zephyr'], type: 'news', unread: true, limit: 20 })
+    expect(items.map((i) => i.id)).toEqual([unreadNews.id])
+  })
+
+  it('pages through matches with limit', async () => {
+    const a = await save(note('alpha', { markdown: 'zephyr' }))
+    const b = await save(note('beta', { markdown: 'zephyr' }))
+    const c = await save(note('gamma', { markdown: 'zephyr' }))
+    const first = await listItems({ terms: ['zephyr'], limit: 2 })
+    expect(first.items.map((i) => i.id)).toEqual([c.id, b.id])
+    expect(first.nextCursor).not.toBeNull()
+    const second = await listItems({ terms: ['zephyr'], limit: 2, cursor: first.nextCursor! })
+    expect(second.items.map((i) => i.id)).toEqual([a.id])
+    expect(second.nextCursor).toBeNull()
+  })
+
+  it('stops at the scan budget and returns a cursor to continue', async () => {
+    const match = await save(note('alpha', { markdown: 'zephyr' }))
+    const db = getFirestore()
+    const batch = db.batch()
+    const base = Date.now() + 60_000
+    for (let i = 0; i < SEARCH_BUDGET; i++) {
+      const id = `i_${String(i).padStart(20, '0')}`
+      batch.set(db.doc(`items/${id}`), {
+        type: 'news',
+        title: `Filler ${i}`,
+        summary: 'Nothing to see.',
+        content: { markdown: 'Filler.', sources: [] },
+        products: [],
+        uiJson: null,
+        createdAt: Timestamp.fromMillis(base + i),
+        publishedAt: null,
+        unread: true,
+      })
+    }
+    await batch.commit()
+    const first = await listItems({ terms: ['zephyr'], limit: 20 })
+    expect(first.items).toEqual([])
+    expect(first.scanned).toBe(SEARCH_BUDGET)
+    expect(first.nextCursor).not.toBeNull()
+    const second = await listItems({ terms: ['zephyr'], limit: 20, cursor: first.nextCursor! })
+    expect(second.items.map((i) => i.id)).toEqual([match.id])
+    expect(second.nextCursor).toBeNull()
+  })
+
+  it('does not search trashed items', async () => {
+    const { id } = await save(note('alpha', { markdown: 'zephyr' }))
+    await trashItem(id, 'owner')
+    expect((await listItems({ terms: ['zephyr'], limit: 20 })).items).toEqual([])
   })
 })

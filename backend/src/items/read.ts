@@ -1,6 +1,15 @@
-import { FieldPath, getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore'
+import {
+  FieldPath,
+  getFirestore,
+  Timestamp,
+  type DocumentData,
+  type Query,
+} from 'firebase-admin/firestore'
 import type { StoredUi } from '../ui/validate.js'
 import type { PriceChange } from './store.js'
+import { scanForMatches, type ScannedDoc } from './search.js'
+
+export { SEARCH_BATCH, SEARCH_BUDGET } from './search.js'
 
 const MAX_HISTORY = 365
 
@@ -17,6 +26,7 @@ export type FeedItemSummary = {
   publishedAt: string | null
   unread: boolean
   products: FeedProductSummary[]
+  snippet?: string
 }
 
 export type FeedProduct = {
@@ -82,9 +92,10 @@ function summaryOf(id: string, d: DocumentData): FeedItemSummary {
 export async function listItems(opts: {
   type?: string
   unread?: boolean
+  terms?: string[]
   limit: number
   cursor?: string
-}): Promise<{ items: FeedItemSummary[]; nextCursor: string | null }> {
+}): Promise<{ items: FeedItemSummary[]; nextCursor: string | null; scanned?: number }> {
   let query = getFirestore()
     .collection('items')
     .orderBy('createdAt', 'desc')
@@ -93,6 +104,7 @@ export async function listItems(opts: {
   if (opts.unread) query = query.where('unread', '==', true)
   const cursor = opts.cursor ? decodeCursor(opts.cursor) : null
   if (cursor) query = query.startAfter(Timestamp.fromDate(new Date(cursor.createdAt)), cursor.id)
+  if (opts.terms) return searchItems(query, opts.terms, opts.limit)
   const snap = await query.limit(opts.limit + 1).get()
   const docs = snap.docs.slice(0, opts.limit)
   const items = docs.map((d) => summaryOf(d.id, d.data()))
@@ -102,6 +114,27 @@ export async function listItems(opts: {
       ? encodeCursor({ createdAt: last.createdAt, id: last.id })
       : null
   return { items, nextCursor }
+}
+
+async function searchItems(
+  query: Query,
+  terms: string[],
+  limit: number
+): Promise<{ items: FeedItemSummary[]; nextCursor: string | null; scanned: number }> {
+  const fetchBatch = async (after: ScannedDoc | null, size: number) => {
+    const page = after ? query.startAfter(after.data.createdAt, after.id) : query
+    const snap = await page.limit(size).get()
+    return snap.docs.map((d) => ({ id: d.id, data: d.data() }))
+  }
+  const res = await scanForMatches(fetchBatch, terms, limit)
+  const items = res.matches.map(({ doc, snippet }) => ({
+    ...summaryOf(doc.id, doc.data),
+    ...(snippet !== undefined && { snippet }),
+  }))
+  const last = res.lastScanned
+  const nextCursor =
+    res.more && last ? encodeCursor({ createdAt: iso(last.data.createdAt), id: last.id }) : null
+  return { items, nextCursor, scanned: res.scanned }
 }
 
 export async function listTypes(): Promise<{ type: string; count: number; lastItemAt: string }[]> {

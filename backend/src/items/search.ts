@@ -101,3 +101,42 @@ export function snippetFor(doc: DocumentData, terms: string[]): string | undefin
   const end = Math.min(chars.length, start + SNIPPET_LENGTH - 2)
   return `${start > 0 ? '…' : ''}${chars.slice(start, end).join('')}${end < chars.length ? '…' : ''}`
 }
+
+export const SEARCH_BATCH = 100
+export const SEARCH_BUDGET = 500
+
+export type ScannedDoc = { id: string; data: DocumentData }
+
+export type ScanResult<D extends ScannedDoc> = {
+  matches: { doc: D; snippet?: string }[]
+  lastScanned: D | null
+  scanned: number
+  more: boolean
+}
+
+export async function scanForMatches<D extends ScannedDoc>(
+  fetchBatch: (after: D | null, size: number) => Promise<D[]>,
+  terms: string[],
+  limit: number
+): Promise<ScanResult<D>> {
+  const matches: { doc: D; snippet?: string }[] = []
+  let lastScanned: D | null = null
+  let scanned = 0
+  while (scanned < SEARCH_BUDGET) {
+    const size = Math.min(SEARCH_BATCH, SEARCH_BUDGET - scanned)
+    const batch = await fetchBatch(lastScanned, size)
+    for (const [i, doc] of batch.entries()) {
+      scanned++
+      lastScanned = doc
+      if (!matchesAll(searchableText(doc.data), terms)) continue
+      const snippet = snippetFor(doc.data, terms)
+      matches.push(snippet === undefined ? { doc } : { doc, snippet })
+      if (matches.length === limit) {
+        const more = i < batch.length - 1 || batch.length === size
+        return { matches, lastScanned, scanned, more }
+      }
+    }
+    if (batch.length < size) return { matches, lastScanned, scanned, more: false }
+  }
+  return { matches, lastScanned, scanned, more: true }
+}

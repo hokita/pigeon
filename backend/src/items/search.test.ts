@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { fold, matchesAll, parseQuery, searchableText, snippetFor } from './search.js'
+import {
+  fold,
+  matchesAll,
+  parseQuery,
+  scanForMatches,
+  SEARCH_BATCH,
+  SEARCH_BUDGET,
+  searchableText,
+  snippetFor,
+} from './search.js'
 import { loadFixture } from '../testing/fixtures.js'
 
 function storedNews() {
@@ -149,5 +158,64 @@ describe('snippetFor', () => {
 
   it('is undefined when a term is in the title or summary', () => {
     expect(snippetFor(storedNews(), ['lumen'])).toBeUndefined()
+  })
+})
+
+describe('scanForMatches', () => {
+  type Doc = { id: string; data: { title: string; summary: string } }
+  const docs = (n: number, match: (i: number) => boolean): Doc[] =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `d${i}`,
+      data: { title: match(i) ? `zephyr ${i}` : `filler ${i}`, summary: '' },
+    }))
+  const source = (all: Doc[]) => {
+    const calls: { after: string | null; size: number }[] = []
+    const fetchBatch = async (after: Doc | null, size: number) => {
+      calls.push({ after: after?.id ?? null, size })
+      const start = after ? all.findIndex((d) => d.id === after.id) + 1 : 0
+      return all.slice(start, start + size)
+    }
+    return { calls, fetchBatch }
+  }
+
+  it('stops after limit matches and says there is more', async () => {
+    const { fetchBatch } = source(docs(10, (i) => i % 2 === 0))
+    const res = await scanForMatches(fetchBatch, ['zephyr'], 2)
+    expect(res.matches.map((m) => m.doc.id)).toEqual(['d0', 'd2'])
+    expect(res.lastScanned?.id).toBe('d2')
+    expect(res.more).toBe(true)
+  })
+
+  it('reads in batches of SEARCH_BATCH and stops at SEARCH_BUDGET', async () => {
+    const { calls, fetchBatch } = source(docs(SEARCH_BUDGET + 50, () => false))
+    const res = await scanForMatches(fetchBatch, ['zephyr'], 20)
+    expect(calls.map((c) => c.size)).toEqual(Array(SEARCH_BUDGET / SEARCH_BATCH).fill(SEARCH_BATCH))
+    expect(calls[1].after).toBe(`d${SEARCH_BATCH - 1}`)
+    expect(res).toMatchObject({ matches: [], scanned: SEARCH_BUDGET, more: true })
+    expect(res.lastScanned?.id).toBe(`d${SEARCH_BUDGET - 1}`)
+  })
+
+  it('says there is no more after a short batch', async () => {
+    const { fetchBatch } = source(docs(3, (i) => i === 2))
+    const res = await scanForMatches(fetchBatch, ['zephyr'], 20)
+    expect(res.matches.map((m) => m.doc.id)).toEqual(['d2'])
+    expect(res).toMatchObject({ scanned: 3, more: false })
+  })
+
+  it('says there is no more when the limit is reached on the last doc', async () => {
+    const { fetchBatch } = source(docs(2, () => true))
+    const res = await scanForMatches(fetchBatch, ['zephyr'], 2)
+    expect(res.more).toBe(false)
+  })
+
+  it('adds a snippet for a match outside title and summary', async () => {
+    const all = [
+      {
+        id: 'd0',
+        data: { title: 't', summary: 's', content: { markdown: 'the zephyr wind', sources: [] } },
+      },
+    ]
+    const res = await scanForMatches(async () => all, ['zephyr'], 20)
+    expect(res.matches[0].snippet).toBe('the zephyr wind')
   })
 })
