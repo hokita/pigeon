@@ -1,7 +1,7 @@
 # Remove the `note` item type: design
 
 Date: 2026-12-13
-Status: draft, waiting for the owner's answers to the open questions
+Status: approved by the owner on 2026-12-13, with the refused list widened (see Decisions)
 
 ## Intent
 
@@ -57,19 +57,19 @@ Nothing breaks. The old items stay readable and keep their chip.
 
 ## Design (approach 1)
 
-- A list of refused types in `input.ts`: `['note']` (see open question 1).
-- `parseFeedItemInput` adds an issue on `type` when the type is in the list: `type: "note" is too general; pick a type for what the item is about, e.g. dev, health, news, price-watch or research`. The save is refused, so nothing is written.
+- A list of refused catch-all types in `input.ts`: `note`, `other`, `misc`, `memo`, `general`.
+- `parseFeedItemInput` adds an issue on `type` when the type is in the list, naming that type: `type: "<type>" is too general; pick a type for what the item is about, e.g. dev, health, news, price-watch or research`. The save is refused, so nothing is written.
 - `saveFeedItemShape.type` keeps its pattern and only gets a new description. The refusal is not part of the zod schema that `delete_feed_item` reuses.
-- `uiGuideText` filters refused types out of the "already in use" list and adds the rule `Pick a type for what the item is about (dev, health, news, price-watch, research, …); catch-all types like note are refused.` The "own notes" wording becomes "your own findings and summaries".
+- `uiGuideText` filters refused types out of the "already in use" list and adds the rule `Pick a type for what the item is about (dev, health, news, price-watch, research, …); catch-all types like note, other, misc, memo and general are refused.` The "own notes" wording becomes "your own findings and summaries".
 - No frontend change. No production data change.
 
 ## Visible UI
 
 None changes: the refusal is only seen by Muse in the MCP result, and existing `note` items keep their chip, filter and badge. As-is images (390 px, real components, made-up data) are in `docs/superpowers/plans/images/2026-12-13-remove-note-type-asis-*.png`; to-be is identical.
 
-## Open questions for the owner
+## Decisions (owner, 2026-12-13)
 
-1. Refuse only `note`, or also other catch-alls (`other`, `misc`, `memo`, `general`)?
-2. Existing 14 items: (a) leave them as `note` (recommended, no data change), (b) hide the `note` chip but keep items in "All", or (c) a one-off relabel that you approve item by item. (c) is a production data change; I won't do it.
-3. Should Muse relabel old `note` items itself when it next touches them (save again with the same `dedupeKey` and a new type)? That's a Muse prompt change outside this repo.
-4. Muse's prompts or scheduled tasks outside this repo may say "note". Do you want to check those too?
+1. Refuse these catch-all types on save: `note`, `other`, `misc`, `memo`, `general`, with the same error style, naming the refused type.
+2. The 14 existing `note` items stay untouched in this change. A one-off relabel will be planned later as a separate task, with its own approval.
+3. `delete_feed_item` keeps working for every refused type; `get_ui_guide` stops suggesting any refused type.
+4. Muse's prompts outside this repo are out of scope here.
