@@ -23,6 +23,8 @@ describe('parseRoute', () => {
     ['/', '?q=+Lumen+7+', { page: 'feed', q: 'Lumen 7' }],
     ['/', '?q=%20%20', { page: 'feed' }],
     ['/', `?q=${'x'.repeat(101)}`, { page: 'feed' }],
+    ['/', '?q=a+b+c+d+e+f', { page: 'feed' }],
+    ['/', '?q=a+b+c+d+e', { page: 'feed', q: 'a b c d e' }],
     ['/', `?q=${'x'.repeat(100)}`, { page: 'feed', q: 'x'.repeat(100) }],
   ])('%s%s', (path, search, route) => {
     expect(parseRoute(path, search)).toEqual(route)

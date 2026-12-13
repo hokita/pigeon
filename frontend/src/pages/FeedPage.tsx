@@ -4,6 +4,7 @@ import { FeedCard } from '../components/FeedCard'
 import { PullIndicator } from '../pullToRefresh/PullIndicator'
 import { usePullToRefresh } from '../pullToRefresh/usePullToRefresh'
 import { MAX_QUERY_LENGTH, type FeedRoute, type Route } from '../router'
+import { MAX_QUERY_TERMS, queryTerms } from '../search/text'
 import type { FeedItemSummary, ItemType } from '../types'
 
 type State =
@@ -48,6 +49,7 @@ export default function FeedPage({
   navigate: (route: Route) => void
 }) {
   const [draft, setDraft] = useState(q ?? '')
+  const [tooManyWords, setTooManyWords] = useState(false)
   const [state, setState] = useState<State>({ status: 'loading' })
   const [types, setTypes] = useState<ItemType[]>([])
   const [loadingMore, setLoadingMore] = useState(false)
@@ -147,6 +149,10 @@ export default function FeedPage({
 
   function search(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (queryTerms(draft).length > MAX_QUERY_TERMS) {
+      setTooManyWords(true)
+      return
+    }
     const input = e.currentTarget.elements.namedItem('q')
     if (input instanceof HTMLInputElement) input.blur()
     navigate(feedRoute(type, unread, draft.trim()))
@@ -190,7 +196,10 @@ export default function FeedPage({
           placeholder="Search titles and text"
           maxLength={MAX_QUERY_LENGTH}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            setTooManyWords(false)
+          }}
           className="w-full rounded-full border border-border bg-background py-2 pl-9 pr-10 text-base outline-none focus:border-ring [&::-webkit-search-cancel-button]:hidden"
         />
         {q && (
@@ -204,6 +213,11 @@ export default function FeedPage({
           </button>
         )}
       </form>
+      {tooManyWords && (
+        <p role="alert" className="mt-0 mb-3 text-sm">
+          Use at most {MAX_QUERY_TERMS} words.
+        </p>
+      )}
       <nav aria-label="Filter by type" className="flex gap-2 overflow-x-auto pb-2 mb-3">
         {chip('All', undefined)}
         {filters.map((t) => chip(t, t))}

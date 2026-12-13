@@ -2,6 +2,8 @@ export type FeedRoute = { page: 'feed'; type?: string; unread?: true; q?: string
 
 export type Route = FeedRoute | { page: 'item'; id: string } | { page: 'trash' }
 
+import { MAX_QUERY_TERMS, queryTerms } from './search/text'
+
 const TYPE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 export const MAX_QUERY_LENGTH = 100
 const ITEM_PATH = /^\/items\/(i_[0-9a-f]{20})$/
@@ -17,7 +19,7 @@ export function parseRoute(pathname: string, search: string): Route {
     page: 'feed',
     ...(type && TYPE_PATTERN.test(type) && { type }),
     ...(params.get('unread') === '1' && { unread: true }),
-    ...(q && q.length <= MAX_QUERY_LENGTH && { q }),
+    ...(q && q.length <= MAX_QUERY_LENGTH && queryTerms(q).length <= MAX_QUERY_TERMS && { q }),
   }
 }
 

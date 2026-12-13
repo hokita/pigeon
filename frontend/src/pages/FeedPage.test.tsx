@@ -646,6 +646,16 @@ describe('FeedPage search', () => {
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news', unread: true, q: 'Lumen' })
   })
 
+  it('submitting more than 5 words asks for fewer instead of searching', async () => {
+    render(<FeedPage navigate={navigate} />)
+    await screen.findByText('Title i_a')
+    submit('a b c d e f')
+    expect(navigate).not.toHaveBeenCalled()
+    expect(screen.getByText('Use at most 5 words.')).toBeInTheDocument()
+    submit('a b c d e')
+    expect(navigate).toHaveBeenCalledWith({ page: 'feed', q: 'a b c d e' })
+  })
+
   it('submitting an empty field drops the query', async () => {
     render(<FeedPage type="news" q="x" navigate={navigate} />)
     await screen.findByText('Title i_a')

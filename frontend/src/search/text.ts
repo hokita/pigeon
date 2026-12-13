@@ -1,3 +1,5 @@
+export const MAX_QUERY_TERMS = 5
+
 const HALF_WIDTH_SOUND_MARK = /^[ﾞﾟ]$/
 
 export function fold(s: string): string {
