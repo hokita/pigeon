@@ -90,3 +90,15 @@ export async function saveItem(input: object, overrides: object = {}): Promise<S
 export async function deleteItem(args: Record<string, unknown>): Promise<Record<string, unknown>> {
   return JSON.parse(await callTool('delete_feed_item', args))
 }
+
+export type ImageUpload = {
+  uploadUrl: string
+  method: 'PUT'
+  headers: Record<string, string>
+  maxBytes: number
+  expiresAt: string
+}
+
+export async function createImageUpload(contentType: string): Promise<ImageUpload> {
+  return JSON.parse(await callTool('create_image_upload', { contentType }))
+}

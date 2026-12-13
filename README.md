@@ -14,6 +14,8 @@ browser ◄── React page ◄── renderGenerativeUI(guarded tree) ◄─�
 
 Muse sends one item (its write-up, sources, optional products with prices) plus a JSON component tree, through the `save_feed_item` MCP tool. The backend checks the item strictly and the tree against an allowlist of assistant-ui components and limits. An invalid tree never loses the item: it's saved without a tree, and the tool returns the problems so Muse can fix them. Firestore stores the item, its tree (as JSON text), one price observation per product per item, and a count per item type. The React app reads items over a REST API that only the signed-in owner can use. It checks each stored tree again and renders it with `renderGenerativeUI` from `@assistant-ui/generative-ui`. The page frame around the tree is always pigeon's own: title, "Written by Muse", type, date and a Sources footer. Viewing an item never calls an LLM.
 
+An image Muse has as a file (for example a generated hero illustration) is uploaded first: `create_image_upload` returns a one-time link, Muse PUTs the file there, and the backend checks it and stores it in Firestore. The returned `https://<frontend host>/images/<sha256>.<ext>` URL goes into an `Image` node like any other image; Firebase Hosting routes `/images/**` to the backend, which serves it.
+
 ## Major files
 
 | Path | What it does |
@@ -21,6 +23,7 @@ Muse sends one item (its write-up, sources, optional products with prices) plus 
 | `backend/src/mcp/server.ts`, `guide.ts` | The MCP server: `save_feed_item`, `delete_feed_item`, `get_ui_guide`, server instructions, per-call rate limit |
 | `backend/src/items/input.ts` | `save_feed_item` input schema (published to Muse) and parsing: slugs, URLs, prices, dedupe key, content hash |
 | `backend/src/ui/library.ts`, `validate.ts`, `limits.ts` | UI tree allowlist (official assistant-ui schemas, made strict, plus pigeon's caps) and validation |
+| `backend/src/images/`, `routes/images.ts`, `routes/uploads.ts` | Image upload: byte checks (type sniffing, 800 KB cap), one-time upload links, Firestore storage and public serving |
 | `backend/src/urls.ts` | Link/image URL safety and the generic product identity (`productKey` or canonical URL) |
 | `backend/src/items/store.ts` | The save transaction: full replace on re-save, observations, product fields, stored price change, type counts |
 | `backend/src/items/read.ts`, `routes/items.ts` | Feed, type list and item detail (history up to the item's own observation) over REST |
@@ -83,10 +86,12 @@ Each package also has `npm run lint`, `npm run format:check` and `npx tsc --noEm
 - **Tools:**
   - `save_feed_item` saves one item. Saving again with the same `dedupeKey` replaces it (`updated`), or does nothing if nothing changed (`unchanged`). It returns `{ id, status, uiStatus, uiIssues?, url }`.
   - `delete_feed_item` moves one item to the Trash, only when the owner asks. It names the item by `dedupeKey`, or by `title` with an optional `type` and `day` (`YYYY-MM-DD`, Tokyo; without it any day matches). It returns `{ status: "trashed", … }`, `{ status: "no_match" }` or, when several items match, `{ status: "ambiguous", matches }` without deleting anything.
+  - `create_image_upload` returns a one-time link for an image the client has as a file: `{ uploadUrl, method: "PUT", headers, maxBytes, expiresAt }`. The client PUTs the raw bytes to `uploadUrl` with that `Content-Type` within 10 minutes (`curl -sS --fail -X PUT -H 'Content-Type: image/webp' --data-binary @hero.webp "<uploadUrl>"`) and gets `{ url, sha256, contentType, bytes, status }` back. The link works once, even when the upload fails. The same bytes always give the same `url` (`status: "unchanged"` the second time).
   - `get_ui_guide` (read-only) returns the allowed components, limits, examples, a JSON Schema and the item types already in use.
 - **Limits:**
   - 120 tool calls per hour per instance.
   - Request body up to 512 KB.
+  - Images: PNG, JPEG or WebP (checked from the bytes, and must match the declared type), up to 800 KB (800,000 bytes). A bigger file gets `413` with `Image too large: the limit is 800 KB (800000 bytes)`; SVG and other types get `415`.
   - UI tree up to 200 KB, 400 nodes, 12 levels and 30 images.
   - Items: up to 30 sources (zero is fine; a source's url is optional) and 20 products. Prices are whole yen.
 - **Errors:** schema errors come back as the SDK's `Input validation error: …`. pigeon's own checks (a future `observedAt`, a duplicate product) come back as `Invalid input: <field>: <message>`. Both have `isError: true`.
@@ -103,6 +108,7 @@ Each package also has `npm run lint`, `npm run format:check` and `npx tsc --noEm
 - **Item types are open:** a short slug Muse picks. The feed's filter is built from the types that exist.
 - **Price history is optional and generic:** a product is the same product if it has the same `productKey`, or else the same canonical URL (tracking parameters stripped, the same rules for every shop). Only observations are history, and the "was" price is never used. Each item stores its change against the observation just before it, and shows history only up to its own observation.
 - **Firestore stores the tree as JSON text,** because Firestore can't hold nested arrays (table rows).
+- **Uploaded images live in Firestore** (`images/{sha256}`), keyed by the SHA-256 of their bytes, and are served without sign-in at `/images/<sha256>.<ext>` on the frontend domain (a Hosting rewrite to the backend) with immutable caching. No Cloud Storage bucket or IAM change is needed. One-time upload links are stored hashed in `imageUploads`. See the [image upload design](docs/superpowers/specs/2026-12-13-image-upload-design.md).
 - **Copied from owlet:** auth, the MCP token check, the rate limiter, deny-all Firestore rules, Volta pins, the CI layout and the Playwright server handling.
 
 The full reasoning is in the [design doc](docs/superpowers/specs/2026-11-15-pigeon-design.md).
@@ -114,10 +120,13 @@ The full reasoning is in the [design doc](docs/superpowers/specs/2026-11-15-pige
 - Product identity is a `productKey` or a generic canonical URL. A shop that puts session IDs in its URLs splits history unless Muse sends a key.
 - If an observation is saved later with an earlier date, already-saved items keep their stored price change.
 - No image proxy: images load straight from their (https) hosts, with no referrer.
+- Uploaded image URLs work without sign-in: anyone who has a URL can load that image. They can't be guessed or listed, but moving an item to the Trash doesn't revoke them, and someone who already has the exact same file can compute its URL.
+- Uploaded images are never deleted, including ones no item uses. Pixel dimensions aren't checked.
+- Locally, uploaded image URLs point at `http://localhost`, which the `Image` rule rejects, so they can't be shown in a tree; e2e sets `IMAGE_BASE_URL` to a fake `https` host and routes it to the backend. `IMAGE_BASE_URL` defaults to `FRONTEND_URL`.
 - The rate limit is in memory, so it's per Cloud Run instance.
 - `@assistant-ui/generative-ui` is pre-1.0 (pinned at 0.0.11). The vendored CSS must be regenerated by hand (`scripts/vendor-aui-css.mjs`).
 - The frontend bundle is about 650 KB (about 200 KB gzipped) and isn't code-split yet.
-- Pushes to `main` deploy through `backend.yml`, `frontend.yml` and `firestore-rules.yml`. Each one runs only when its own files change, and can also be run by hand.
+- Pushes to `main` deploy through `backend.yml`, `frontend.yml` and `firestore-rules.yml`. Each one runs only when its own files change, and can also be run by hand. The `/images/**` Hosting rewrite in `firebase.json` deploys with `frontend.yml`.
 
 ## Deploy (one-time owner setup)
 

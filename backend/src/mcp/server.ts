@@ -1,17 +1,19 @@
 import type { Request, RequestHandler, Response } from 'express'
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
-import type { CallToolResult } from '@modelcontextprotocol/server'
+import type { CallToolResult, McpRequestContext } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import { z } from 'zod'
 import { parseFeedItemInput, saveFeedItemShape } from '../items/input.js'
 import { saveFeedItem } from '../items/store.js'
 import { listTypes } from '../items/read.js'
 import { findDeleteMatches, trashItem, type DeleteTarget } from '../items/trash.js'
+import { IMAGE_TYPES, MAX_IMAGE_BYTES } from '../images/check.js'
+import { createUploadToken } from '../images/uploads.js'
 import type { RateLimiter } from '../middleware/rateLimit.js'
 import { uiGuideText } from './guide.js'
 
 export const SERVER_INSTRUCTIONS =
-  'pigeon stores feed items for the owner. Always include a ui layout with every save_feed_item; call get_ui_guide once before building one. Use only URLs you actually visited; leave url out when there is none, and never invent one. Never invent prices or past prices; use PriceHistory for price history. Save each item once with save_feed_item; saving again with the same dedupeKey updates it. Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash, where the owner can restore it.'
+  "pigeon stores feed items for the owner. Always include a ui layout with every save_feed_item; call get_ui_guide once before building one. Use only URLs you actually visited; leave url out when there is none, and never invent one. Never invent prices or past prices; use PriceHistory for price history. Save each item once with save_feed_item; saving again with the same dedupeKey updates it. Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash, where the owner can restore it. To show an image you have as a file, upload it with create_image_upload and use the returned url as the Image node's src, unchanged."
 
 const NO_MATCH = { status: 'no_match', message: 'No item matched; nothing was deleted.' }
 
@@ -69,13 +71,24 @@ function limited<A>(
   }
 }
 
+function requestOrigin(request: globalThis.Request | undefined): string | undefined {
+  if (!request) return undefined
+  const url = new URL(request.url)
+  const forwarded = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()
+  const protocol = forwarded || url.protocol.slice(0, -1)
+  const host = request.headers.get('host') || url.host
+  return `${protocol}://${host}`
+}
+
 export function createPigeonMcpServer({
   limiter,
   frontendUrl,
+  uploadOrigin,
   now = () => new Date(),
 }: {
   limiter: RateLimiter
   frontendUrl: string
+  uploadOrigin?: string
   now?: () => Date
 }): McpServer {
   const server = new McpServer(
@@ -159,6 +172,33 @@ export function createPigeonMcpServer({
   )
 
   server.registerTool(
+    'create_image_upload',
+    {
+      description:
+        'Get a one-time link to upload an image (PNG, JPEG or WebP, at most 800 KB) that you have as a file. Within 10 minutes, PUT the raw file bytes to uploadUrl with the given Content-Type header (for example: curl -sS --fail -X PUT -H "Content-Type: image/webp" --data-binary @hero.webp "<uploadUrl>"). The PUT answers with { url, sha256, contentType, bytes, status }; use url unchanged as an Image node\'s src. Each link works once, even when the upload fails; a file over 800 KB gets 413, so compress it and ask for a new link.',
+      inputSchema: z.object({
+        contentType: z
+          .enum(IMAGE_TYPES)
+          .describe('The image type: image/png, image/jpeg or image/webp. It must match the file.'),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: false },
+    },
+    limited(limiter, 'Failed to create an image upload', async ({ contentType }) => {
+      if (!uploadOrigin) return toolError('Internal error')
+      const { token, expiresAt } = await createUploadToken(contentType, now())
+      return text(
+        JSON.stringify({
+          uploadUrl: `${uploadOrigin}/uploads/${token}`,
+          method: 'PUT',
+          headers: { 'Content-Type': contentType },
+          maxBytes: MAX_IMAGE_BYTES,
+          expiresAt: expiresAt.toISOString(),
+        })
+      )
+    })
+  )
+
+  server.registerTool(
     'get_ui_guide',
     {
       description:
@@ -186,8 +226,12 @@ export function createMcpRequestHandler({
   limiter: RateLimiter
   frontendUrl: string
 }): RequestHandler {
-  const factory = () => {
-    const server = createPigeonMcpServer({ limiter, frontendUrl })
+  const factory = ({ requestInfo }: McpRequestContext) => {
+    const server = createPigeonMcpServer({
+      limiter,
+      frontendUrl,
+      uploadOrigin: requestOrigin(requestInfo),
+    })
     server.server.onerror = logMcpError
     return server
   }
