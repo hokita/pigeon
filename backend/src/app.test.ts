@@ -17,6 +17,15 @@ vi.mock('./items/trash.js', () => ({
   listTrash: vi.fn(),
   findDeleteMatches: vi.fn(),
 }))
+vi.mock('./images/store.js', () => ({
+  readImage: vi.fn(),
+  saveImage: vi.fn(),
+}))
+vi.mock('./images/uploads.js', async (orig) => ({
+  ...(await orig<typeof import('./images/uploads.js')>()),
+  consumeUploadToken: vi.fn(),
+  createUploadToken: vi.fn(),
+}))
 vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({ verifyIdToken: vi.fn().mockRejectedValue(new Error('no')) }),
 }))
@@ -24,6 +33,8 @@ vi.mock('firebase-admin/auth', () => ({
 import { createApp } from './app.js'
 import { listItems, listTypes } from './items/read.js'
 import { listTrash, restoreItem, trashItem } from './items/trash.js'
+import { readImage, saveImage } from './images/store.js'
+import { consumeUploadToken } from './images/uploads.js'
 
 const TOKEN = 't'.repeat(64)
 const app = () => createApp({ mcpToken: TOKEN, frontendUrl: 'http://localhost:5190' })
@@ -112,6 +123,46 @@ describe('app', () => {
       .send(initialize)
     expect(res.status).toBe(406)
     errSpy.mockRestore()
+  })
+
+  it('GET /images serves an image without any sign-in', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    vi.mocked(readImage).mockResolvedValue({ data: png, contentType: 'image/png' })
+    const res = await request(app()).get(`/images/${'c'.repeat(64)}.png`)
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toBe('image/png')
+  })
+
+  it('PUT /uploads needs no MCP token and stores under IMAGE_BASE_URL', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])
+    vi.mocked(consumeUploadToken).mockResolvedValue('image/png')
+    vi.mocked(saveImage).mockResolvedValue('created')
+    const res = await request(
+      createApp({
+        mcpToken: TOKEN,
+        frontendUrl: 'http://localhost:5190',
+        imageBaseUrl: 'https://images.example.com',
+      })
+    )
+      .put('/uploads/abc')
+      .set('Content-Type', 'image/png')
+      .send(png)
+    expect(res.status).toBe(200)
+    expect(res.body.url).toMatch(/^https:\/\/images\.example\.com\/images\/[0-9a-f]{64}\.png$/)
+  })
+
+  it('PUT /uploads with an unknown link is 404, not 401', async () => {
+    vi.mocked(consumeUploadToken).mockResolvedValue(null)
+    const res = await request(app()).put('/uploads/abc').send(Buffer.from('x'))
+    expect(res.status).toBe(404)
+  })
+
+  it('image URLs default to FRONTEND_URL', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])
+    vi.mocked(consumeUploadToken).mockResolvedValue('image/png')
+    vi.mocked(saveImage).mockResolvedValue('created')
+    const res = await request(app()).put('/uploads/abc').set('Content-Type', 'image/png').send(png)
+    expect(res.body.url).toMatch(/^http:\/\/localhost:5190\/images\//)
   })
 
   it('/api/items without sign-in is 401', async () => {
