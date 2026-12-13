@@ -1,7 +1,7 @@
 # Image upload for MCP clients: design
 
-Status: draft, waiting for the owner's review. Open questions are listed at the end; nothing in
-them is decided yet.
+Status: approved by the owner on 2026-12-13, with the decisions listed under "Owner decisions"
+at the end (only the upload-URL transport ships; no base64 tool).
 
 ## Why
 
@@ -112,7 +112,7 @@ upload its hero WebP first and use the returned URL in its tree.
    through a `blob:` URL (CSP `img-src` gains `blob:`), and render pigeon images with a custom
    `Image` component. It makes images as private as items, at the cost of no CDN caching, more
    frontend code and a dependency on the API for every image. Not recommended now: see the
-   privacy note and open question 2.
+   privacy note and owner decision 2.
 
 ### How the bytes get from the client to pigeon
 
@@ -120,23 +120,21 @@ upload its hero WebP first and use the returned URL in its tree.
   MCP client, but the base64 travels inside the JSON-RPC body, so it is limited by the 512 KB
   `/mcp` cap (about 370 KB of image), and an LLM agent would have to write the whole base64
   string out as tokens, which is slow, expensive and error-prone beyond a few KB. Good for
-  scripts that use an MCP SDK.
+  scripts that use an MCP SDK. **Not built** (owner, 2026-12-13): the caller can run `curl`.
 - **B. A one-time upload URL** (`create_image_upload { contentType }` returns a URL; the client
   PUTs the raw file to it). The bytes never pass through the model or the MCP body; an agent with
   a shell runs one `curl`. The URL carries a random single-use token that expires after 10
   minutes and is stored hashed, so the long-lived MCP token never reaches the shell. The PUT
   goes to the pigeon backend (not a GCS signed URL), so the backend checks the bytes before
-  storing them, the same way for both A and B.
+  storing them.
 
 ### Recommendation
 
-**Approach 3 with both A and B**, sharing one `storeImage(bytes, declaredType)` core. B is the
-path for files (the daily IT news hero); A is a small convenience for clients that can only make
-MCP calls. If the owner confirms the caller can make an HTTP PUT, A can be dropped
-(open question 1). Approach 1 is the fallback if the owner would rather keep binary data out of
-Firestore or expects images near or above 1 MiB (open question 7).
+**Approach 3 with transport B only** (owner, 2026-12-13). The caller is a Muse scheduled job
+that can run `curl`, so the base64 tool is not built. Approach 1 stays the fallback if images
+ever need to be near or above 1 MiB.
 
-## Design (approach 3, A + B)
+## Design (approach 3, transport B)
 
 ### MCP tools
 
@@ -145,12 +143,10 @@ Firestore or expects images near or above 1 MiB (open question 7).
   `uploadUrl` is `<origin of the MCP request>/uploads/<token>`; the origin comes from the
   request's Host and `X-Forwarded-Proto` (so it is the backend URL the client already uses).
   Counts against the shared MCP rate limit.
-- `upload_image { contentType, data }` (base64, at most the base64 length of `maxBytes`) stores
-  the image directly and returns the same result as the PUT.
-- Result (PUT response body and `upload_image`):
+- Result (PUT response body):
   `{ url, sha256, contentType, bytes, status: 'created' | 'unchanged' }`.
 - Server instructions and the UI guide gain one line: to show an image you have as a file,
-  upload it with `create_image_upload` (or `upload_image` for small images) and use the
+  upload it with `create_image_upload` and use the
   returned `url` as the `Image` node's `src`, unchanged.
 
 ### Upload endpoint
@@ -166,8 +162,10 @@ Firestore or expects images near or above 1 MiB (open question 7).
 
 ### Checks on the bytes (`backend/src/images/`)
 
-- Non-empty and at most `maxBytes` (proposed 800,000; open question 4). Too big: `413` / tool
-  error.
+- Non-empty and at most `maxBytes` = 800 KB (800,000 bytes). Too big: `413` with
+  `{ "error": "Image too large: the limit is 800 KB (800000 bytes)" }`, also when the body
+  parser stops reading early. Some generated WebPs are about 1.4 MB; the caller compresses
+  before uploading, and this message tells it exactly what to aim for.
 - The type is sniffed from magic bytes, not trusted: PNG (`89 50 4E 47 0D 0A 1A 0A`), JPEG
   (`FF D8 FF`), WebP (`RIFF` + 4 bytes + `WEBP`). Anything else, including SVG, GIF, AVIF and
   HEIC, is rejected (`415`). SVG is rejected on purpose: opened directly it runs script on the
@@ -193,7 +191,7 @@ Firestore or expects images near or above 1 MiB (open question 7).
   `Content-Security-Policy: default-src 'none'; sandbox`, `Cross-Origin-Resource-Policy:
   cross-origin`. `404`s get `Cache-Control: public, max-age=60` so a CDN doesn't keep a miss for
   Hosting's default 10 minutes.
-- **Public URL host (open question 3).** Recommended: `https://<frontend host>/images/<file>`
+- **Public URL host (owner decision 3).** Recommended: `https://<frontend host>/images/<file>`
   through a Firebase Hosting rewrite in `firebase.json`
   (`{ "source": "/images/**", "run": { "serviceId": "pigeon-backend", "region":
   "asia-northeast1" } }`, placed before the SPA `**` rewrite). The URL then lives on the app's own
@@ -224,7 +222,7 @@ Firestore or expects images near or above 1 MiB (open question 7).
 - Moving an item to the Trash, or replacing its tree, does not revoke the image URL.
 - This exposes only the image itself, never the item, its text or other images. For a news hero
   illustration that is low risk; for private screenshots it would not be, which is why variant 3b
-  is listed (open question 2).
+  is listed (owner decision 2).
 
 ### Lifecycle
 
@@ -233,7 +231,7 @@ Firestore or expects images near or above 1 MiB (open question 7).
   year).
 - Orphans (uploaded but never used, or dropped by a re-save) are accepted for now. A later
   cleanup could list image hashes referenced by `items` and `trash` trees and delete the rest
-  after a grace period; it is out of scope (open question 5).
+  after a grace period; it is out of scope (owner decision 5).
 
 ### Cost
 
@@ -286,9 +284,8 @@ The caller lives outside this repo and is not changed here. With approach 3:
    `{ "_type": "Image", "src": "<url>", "alt": "<short description of the illustration>" }`.
 
 Re-running the same day with the same file returns the same `url` with `status: "unchanged"`.
-A client without a shell or HTTP access would instead call
-`upload_image { "contentType": "image/webp", "data": "<base64>" }` (images up to about 370 KB
-under the current body cap).
+A file over 800 KB gets `413` and `Image too large: the limit is 800 KB (800000 bytes)`; the job
+compresses it, calls `create_image_upload` again (the link is spent) and retries.
 
 ## Left to the builder
 
@@ -297,16 +294,13 @@ under the current body cap).
 - Exact error wording, kept in the style of the existing tool errors.
 - README updates (tools, limits, decisions, known limitations).
 
-## Open questions for the owner
+## Owner decisions (2026-12-13)
 
-1. **Who uploads?** Is the daily IT news caller Muse, Claude Code, or a script, and can it run an
-   HTTP PUT (for example `curl`)? This decides whether both transports ship or only one.
-2. **Is an unauthenticated (but unguessable) image URL acceptable,** or must images be visible
-   only to the signed-in owner (variant 3b)?
-3. **URL host:** the frontend domain through a Hosting rewrite (recommended), or the backend's
-   `run.app` URL (no `firebase.json` change)?
-4. **Size and types:** an 800 KB cap and PNG/JPEG/WebP only? Should GIF or AVIF be allowed?
-5. **Orphans:** keep every uploaded image forever (recommended for now), or plan a cleanup?
-6. **OK to deploy the `firebase.json` rewrite** through the normal `frontend.yml` run on merge?
-7. **Firestore or Firebase Storage** for the bytes: is storing images in Firestore fine, or would
-   the owner rather create a Storage bucket (approach 1, needs the cloud changes listed above)?
+1. **Caller:** a Muse scheduled job that can run `curl`. Ship only `create_image_upload` and
+   `PUT /uploads/:token`; no base64 `upload_image` tool.
+2. **Visibility:** unguessable, unauthenticated image URLs are fine.
+3. **URL host:** the frontend domain, through the Hosting rewrite.
+4. **Size and types:** 800 KB cap; PNG, JPEG and WebP only. The `413` message states the limit.
+5. **Orphans:** kept; no cleanup.
+6. **Rewrite deploy:** the `firebase.json` rewrite deploys on merge through `frontend.yml`.
+7. **Storage:** Firestore.

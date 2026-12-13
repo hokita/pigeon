@@ -4,13 +4,13 @@
 
 **Goal:** An MCP client with the pigeon token can upload a PNG, JPEG or WebP and get back a stable `https` URL that a ui `Image` node accepts and the frontend renders.
 
-**Architecture:** Image bytes are stored in Firestore as `images/{sha256}` and served publicly by the backend at `GET /images/<sha256>.<ext>`, reached through a Firebase Hosting rewrite on the frontend domain. Clients upload either with `upload_image` (base64 in the tool call) or with `create_image_upload`, which returns a single-use `PUT /uploads/<token>` URL for the raw file. Both paths share one checker (size, magic-byte sniffing, declared type) and one store.
+**Architecture:** Image bytes are stored in Firestore as `images/{sha256}` and served publicly by the backend at `GET /images/<sha256>.<ext>`, reached through a Firebase Hosting rewrite on the frontend domain. Clients call `create_image_upload`, which returns a single-use `PUT /uploads/<token>` URL, and PUT the raw file there; the backend checks it (size, magic-byte sniffing, declared type) and stores it.
 
 **Tech Stack:** Express 5 + firebase-admin Firestore, `@modelcontextprotocol/server` + zod, Vitest (+ Firestore emulator for `*.db.test.ts`), supertest, Playwright against the emulators.
 
 **Spec:** `docs/superpowers/specs/2026-12-13-image-upload-design.md`
 
-This plan assumes the spec's recommendations. If the owner's answers to the spec's open questions differ, update the plan before Task 1 (for example: only one transport → drop Task 6's other tool or Task 5; `run.app` host → drop the rewrite in Task 8 and default `IMAGE_BASE_URL` to the backend origin).
+Owner decisions (2026-12-13): every recommendation approved; only the upload-URL transport ships (no base64 `upload_image` tool).
 
 ## Global Constraints
 
@@ -25,15 +25,15 @@ This plan assumes the spec's recommendations. If the owner's answers to the spec
 - No gcloud/firebase command that changes cloud resources. The `firebase.json` rewrite is committed only; it deploys when the owner merges.
 - Never commit project IDs, bucket names, emails, tokens, local paths or item data. Tests use fixtures and `example.com` hosts.
 - Java isn't installed locally: `*.db.test.ts` and e2e run in CI only; say so in the PR.
-- Copy (tool and HTTP errors): `Unsupported image type: send PNG, JPEG or WebP`, `Image type does not match contentType (got <sniffed>)`, `Image too large (max 800000 bytes)`, `Image is empty`, `Upload link is invalid, used or expired; call create_image_upload again`.
+- Copy (tool and HTTP errors): `Unsupported image type: send PNG, JPEG or WebP`, `Image type does not match contentType (got <sniffed>)`, `Image too large: the limit is 800 KB (800000 bytes)`, `Image is empty`, `Upload link is invalid, used or expired; call create_image_upload again`.
 
 ## Review Focus
 
 - A PUT with a valid token but a bad body (SVG, too big, type mismatch): rejected, the token is spent, and a second PUT with that token is `404` (Task 5).
-- The same bytes uploaded twice, once by `upload_image` and once by PUT: one doc, same URL, second result `unchanged` (Tasks 3, 6).
+- The same bytes uploaded twice through two links: one doc, same URL, second result `unchanged` (Tasks 3, 5).
 - `GET /images/<sha>.png` for an image stored as WebP, or an upper-case hash: `404`, never the bytes under the wrong type (Task 4).
 - A WebP-looking file cut short (`RIFF` but under 12 bytes) or `RIFF….AVI `: rejected, no crash (Task 1).
-- `upload_image` with invalid base64 (spaces, `data:` prefix): a clear tool error, nothing stored (Task 6).
+- A 1.4 MB body, which the raw parser refuses before the route runs: `413` JSON with the 800 KB message, not Express's default HTML error (Task 5).
 
 ---
 
@@ -60,7 +60,7 @@ This plan assumes the spec's recommendations. If the owner's answers to the spec
 
 - [ ] **Step 1: Write the failing tests** (build byte fixtures inline with `Buffer.from([...])`)
   - `sniffImageType`: PNG signature → `'image/png'`; `FF D8 FF E0` → `'image/jpeg'`; `RIFF` + 4 bytes + `WEBP` → `'image/webp'`; `RIFF` + 4 bytes + `AVI ` → `null`; `RIFF` with 8 bytes total → `null`; `<svg xmlns=…>` → `null`; `GIF89a` → `null`; empty → `null`.
-  - `checkImage`: empty → `{ code: 'empty', message: 'Image is empty' }`; `MAX_IMAGE_BYTES + 1` bytes starting with the PNG signature → `too_large` with `'Image too large (max 800000 bytes)'`; SVG declared `image/png` → `unsupported`; PNG bytes declared `image/webp` → `mismatch` with `'Image type does not match contentType (got image/png)'`; valid WebP → `ok`, `ext: 'webp'`, `sha256` equals `createHash('sha256').update(bytes).digest('hex')` and matches `/^[0-9a-f]{64}$/`; JPEG → `ext: 'jpg'`.
+  - `checkImage`: empty → `{ code: 'empty', message: 'Image is empty' }`; `MAX_IMAGE_BYTES + 1` bytes starting with the PNG signature → `too_large` with `'Image too large: the limit is 800 KB (800000 bytes)'`; SVG declared `image/png` → `unsupported`; PNG bytes declared `image/webp` → `mismatch` with `'Image type does not match contentType (got image/png)'`; valid WebP → `ok`, `ext: 'webp'`, `sha256` equals `createHash('sha256').update(bytes).digest('hex')` and matches `/^[0-9a-f]{64}$/`; JPEG → `ext: 'jpg'`.
 - [ ] **Step 2:** `cd backend && npx vitest run src/images/check.test.ts`. Expected: FAIL (module not found).
 - [ ] **Step 3:** Implement in `backend/src/images/check.ts`. Size check before sniffing.
 - [ ] **Step 4:** Same command. Expected: PASS.
@@ -136,40 +136,38 @@ This plan assumes the spec's recommendations. If the owner's answers to the spec
   - `export async function createUploadToken(contentType: ImageType, now?: Date): Promise<{ token: string; expiresAt: Date }>` — writes `imageUploads/{sha256(token)}` = `{ contentType, expiresAt }` and deletes docs with `expiresAt < now`.
   - `export async function consumeUploadToken(token: string, now?: Date): Promise<ImageType | null>` — transaction: read, delete, return the type if not expired.
   - `export type ImageUploadResult = { url: string; sha256: string; contentType: ImageType; bytes: number; status: 'created' | 'unchanged' }`
-  - `export async function storeImage(bytes: Buffer, declared: ImageType, imageBaseUrl: string): Promise<{ ok: true; result: ImageUploadResult } | { ok: false; error: ImageCheckError }>` in `backend/src/images/uploads.ts` (check + save + URL; Task 6 reuses it).
+  - `export async function storeImage(bytes: Buffer, declared: ImageType, imageBaseUrl: string): Promise<{ ok: true; result: ImageUploadResult } | { ok: false; error: ImageCheckError }>` in `backend/src/images/uploads.ts` (check + save + URL).
   - `export function createUploadsRouter({ imageBaseUrl }: { imageBaseUrl: string }): Router` handling `PUT /:token` with `express.raw({ type: () => true, limit: MAX_IMAGE_BYTES + 1024 })`.
 
 - [ ] **Step 1: Write the failing db tests:** a fresh token consumes once to its type, then `null`; a token consumed at `now + UPLOAD_TTL_MS + 1` → `null`; the stored doc id is not the token itself; creating a token deletes an expired one.
 - [ ] **Step 2: Write the failing route tests:**
   - token consumed as `'image/webp'`, WebP body → 200 JSON `ImageUploadResult` with `url` `https://pigeon.example.com/images/<sha>.webp`, `status: 'created'`.
   - `consumeUploadToken` → `null` → 404 `{ error: 'Upload link is invalid, used or expired; call create_image_upload again' }`, `saveImage` not called.
-  - SVG body → 415 `Unsupported image type: send PNG, JPEG or WebP`; PNG body on a WebP token → 415 mismatch message; empty → 400; body over `MAX_IMAGE_BYTES` → 413. In every failure case `consumeUploadToken` was called once (token spent).
+  - SVG body → 415 `Unsupported image type: send PNG, JPEG or WebP`; PNG body on a WebP token → 415 mismatch message; empty → 400; body of `MAX_IMAGE_BYTES + 1` bytes → 413 `{ error: 'Image too large: the limit is 800 KB (800000 bytes)' }`; body of 1,400,000 bytes (stopped by the raw parser) → the same 413 JSON. In every failure case `consumeUploadToken` was called once (token spent).
   - the token appears in no `console.error` / `console.log` call (spy on both).
 - [ ] **Step 3:** Run both test files: route tests FAIL locally; db tests are CI-only (typecheck fails until implemented).
-- [ ] **Step 4:** Implement. Order in the route: consume the token, then check the body, then save. Map errors to status: `empty` 400, `too_large` 413 (also the raw parser's own 413), `unsupported`/`mismatch` 415.
+- [ ] **Step 4:** Implement. Order in the route: consume the token, then check the body, then save. Map errors to status: `empty` 400, `too_large` 413 (the raw parser's `entity.too.large` error is mapped to the same JSON by a router error handler), `unsupported`/`mismatch` 415.
 - [ ] **Step 5:** `npx vitest run src/routes/uploads.test.ts && npx tsc --noEmit`. Expected: PASS.
 - [ ] **Step 6:** Commit `feat(backend): single-use upload links for images`.
 
-### Task 6: MCP tools `create_image_upload` and `upload_image`
+### Task 6: MCP tool `create_image_upload`
 
 **Files:**
 - Modify: `backend/src/mcp/server.ts`, `backend/src/mcp/guide.ts`
 - Test: `backend/src/mcp/server.test.ts`, `backend/src/mcp/guide.test.ts`
 
 **Interfaces:**
-- Consumes: `createUploadToken`, `storeImage`, `ImageUploadResult` (Task 5); `IMAGE_TYPES`, `MAX_IMAGE_BYTES` (Task 1).
-- Produces: `createPigeonMcpServer({ limiter, frontendUrl, imageBaseUrl, uploadOrigin, now })` and `createMcpRequestHandler({ limiter, frontendUrl, imageBaseUrl })`. The handler derives `uploadOrigin` per request: `` `${req.get('x-forwarded-proto') ?? req.protocol}://${req.get('host')}` ``.
+- Consumes: `createUploadToken` (Task 5); `IMAGE_TYPES`, `MAX_IMAGE_BYTES` (Task 1).
+- Produces: `createPigeonMcpServer({ limiter, frontendUrl, uploadOrigin, now })` and `createMcpRequestHandler({ limiter, frontendUrl })`. The handler derives `uploadOrigin` per request: `` `${req.get('x-forwarded-proto') ?? req.protocol}://${req.get('host')}` ``.
 
-- [ ] **Step 1: Write the failing tests** (mock `../images/uploads.js`; the test server is started as today, with `imageBaseUrl: 'https://pigeon.example.com'`):
+- [ ] **Step 1: Write the failing tests** (mock `../images/uploads.js`; the test server is started as today):
   - `create_image_upload { contentType: 'image/webp' }` → JSON `{ uploadUrl, method: 'PUT', headers: { 'Content-Type': 'image/webp' }, maxBytes: 800000, expiresAt }` where `uploadUrl` is `` `${url.origin}/uploads/<token>` `` (the origin the client called).
   - `create_image_upload { contentType: 'image/svg+xml' }` → `isError` with the SDK's input validation error.
-  - `upload_image { contentType: 'image/webp', data: <base64 of a WebP> }` → `storeImage` called with the decoded bytes; returns its result JSON.
-  - `upload_image` with `data: 'data:image/webp;base64,…'` or with spaces → tool error `Invalid input: data: Send plain base64`, `storeImage` not called. (Validate with `/^[A-Za-z0-9+/]+={0,2}$/` and `length % 4 === 0`.)
-  - `upload_image` with a `storeImage` failure → tool error with that message.
-  - both tools count against the rate limit (limit 1: the second call returns `Rate limit reached`).
+  - `create_image_upload` counts against the rate limit (limit 1: the second call returns `Rate limit reached`).
+  - the tool list has no `upload_image`.
   - `SERVER_INSTRUCTIONS` and `uiGuideText([])` contain `create_image_upload` and `use the returned url as the Image node's src`.
 - [ ] **Step 2:** `npx vitest run src/mcp`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Descriptions: `create_image_upload` says to PUT the raw file to `uploadUrl` with the given header within 10 minutes and use the returned `url` unchanged; `upload_image` says it's for small images (under about 370 KB) and that files should use `create_image_upload`. `upload_image`'s `data` max length is `Math.ceil(MAX_IMAGE_BYTES / 3) * 4`. Annotations: `create_image_upload` `{ destructiveHint: false, idempotentHint: false }`, `upload_image` `{ destructiveHint: false, idempotentHint: true }`. Add the guide rule line next to `- Images must be https.`
+- [ ] **Step 3:** Implement. Descriptions: `create_image_upload` says to PUT the raw file to `uploadUrl` with the given header within 10 minutes and use the returned `url` unchanged, and that the limit is 800 KB. Annotations: `{ destructiveHint: false, idempotentHint: false }`. Add the guide rule line next to `- Images must be https.`
 - [ ] **Step 4:** Expected: PASS (existing tests unchanged).
 - [ ] **Step 5:** Commit `feat(backend): image upload tools for MCP clients`.
 
@@ -207,13 +205,13 @@ This plan assumes the spec's recommendations. If the owner's answers to the spec
 - Modify: `e2e/fixtures/mcp.ts` (export `callTool` as `callMcpTool`)
 - Create: `e2e/tests/image-upload.spec.ts`
 
-- [ ] **Step 1: Write the test:** read `e2e/assets/sample.png`; `create_image_upload { contentType: 'image/png' }`; `request.put(uploadUrl, { data: bytes, headers })` → 200 and `url` starts with `https://images.pigeon-e2e.example.com/images/`; a second PUT to the same link → 404; `upload_image` with the same bytes as base64 → same `url`, `status: 'unchanged'`; `page.route('https://images.pigeon-e2e.example.com/**', …)` fulfils from `http://127.0.0.1:8190` + the path (checking `content-type: image/png`); save a `sample-news` fixture with `RUN` in the title and an `Image` node whose `src` is `url` → `uiStatus: 'valid'`; open the item page; the image's `naturalWidth` is greater than 0.
+- [ ] **Step 1: Write the test:** read `e2e/assets/sample.png`; `create_image_upload { contentType: 'image/png' }`; `request.put(uploadUrl, { data: bytes, headers })` → 200 and `url` starts with `https://images.pigeon-e2e.example.com/images/`; a second PUT to the same link → 404; a new link with the same bytes → same `url`, `status: 'unchanged'`; `page.route('https://images.pigeon-e2e.example.com/**', …)` fulfils from `http://127.0.0.1:8190` + the path (checking `content-type: image/png`); save a `sample-news` fixture with `RUN` in the title and an `Image` node whose `src` is `url` → `uiStatus: 'valid'`; open the item page; the image's `naturalWidth` is greater than 0.
 - [ ] **Step 2:** Needs Java: not runnable locally. Run `cd e2e && npx tsc --noEmit && npx prettier --check .` (e2e has no lint or format scripts); the run happens in CI.
 - [ ] **Step 3:** Commit `test(e2e): upload an image and show it on an item`.
 
 ### Task 10: Docs and final checks
 
-- [ ] **Step 1:** README: tools list (`create_image_upload`, `upload_image`), limits (800 KB, PNG/JPEG/WebP), the upload flow in the "How it works" diagram notes, a Decisions line (Firestore storage, content-addressed public URLs, the privacy note), Known limitations (image URLs are public capability URLs and aren't revoked by Trash; images are never deleted; no pixel-size check; local dev can't render uploaded images because `http://localhost` URLs are rejected), and the deploy note that the Hosting rewrite deploys with `frontend.yml`.
+- [ ] **Step 1:** README: tools list (`create_image_upload` and the `PUT /uploads/:token` step), limits (800 KB, PNG/JPEG/WebP), the upload flow in the "How it works" diagram notes, a Decisions line (Firestore storage, content-addressed public URLs, the privacy note), Known limitations (image URLs are public capability URLs and aren't revoked by Trash; images are never deleted; no pixel-size check; local dev can't render uploaded images because `http://localhost` URLs are rejected), and the deploy note that the Hosting rewrite deploys with `frontend.yml`.
 - [ ] **Step 2:** All checks: in `backend/` and `frontend/`: `npm test && npm run lint && npm run format:check && npx tsc --noEmit`; in `e2e/`: `npx tsc --noEmit && npx prettier --check .`; `scripts/check-node-pins.sh`. Expected: all green. `npm run test:db` and Playwright: CI only (no Java), stated in the PR.
 - [ ] **Step 3:** Read the whole `git diff origin/main` and confirm it adds no project ID, project number, bucket name, email, token, username or local path (the only hosts in new code and tests are `*.example.com` and `127.0.0.1`).
 - [ ] **Step 4:** Commit `docs: image upload`, push `feat/image-upload`, open a PR to `main` in English ending with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. Never merge.
