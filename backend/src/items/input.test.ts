@@ -47,6 +47,16 @@ describe('parseFeedItemInput', () => {
     )
   })
 
+  it.each(['note', 'other', 'misc', 'memo', 'general'])('refuses the catch-all type %j', (type) => {
+    expect(error({ ...loadFixture('sample-news'), type })).toBe(
+      `Invalid input: type: "${type}" is too general; pick a type for what the item is about, e.g. dev, health, news, price-watch or research`
+    )
+  })
+
+  it.each(['notes', 'note-2', 'notebook', 'general-news'])('still accepts %j', (type) => {
+    expect(parsed({ ...loadFixture('sample-news'), type }).value.type).toBe(type)
+  })
+
   it.each(['News', 'a b', '', 'a'.repeat(33)])('rejects a bad type %j', (type) => {
     expect(error({ ...loadFixture('sample-news'), type })).toContain('type')
   })

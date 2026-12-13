@@ -245,6 +245,18 @@ describe('saveFeedItem', () => {
     expect((await item(news.id)).type).toBe('research')
   })
 
+  it('re-saving a legacy note item with a new type relabels it', async () => {
+    const { value, ui } = parse(loadFixture('sample-news'))
+    const legacy = await saveFeedItem({ ...value, type: 'note' }, ui)
+    const type = async (t: string) => (await db().doc(`types/${t}`).get()).data()
+    expect((await type('note'))!.count).toBe(1)
+    const relabelled = await saveFeedItem({ ...value, type: 'research' }, ui)
+    expect(relabelled).toEqual({ id: legacy.id, status: 'updated' })
+    expect((await item(legacy.id)).type).toBe('research')
+    expect(await type('note')).toBeUndefined()
+    expect((await type('research'))!.count).toBe(1)
+  })
+
   it('an older observation does not overwrite lastPrice', async () => {
     await save(priceItem(2, 32800))
     await save(priceItem(1, 39600))

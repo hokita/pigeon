@@ -113,6 +113,17 @@ describe('pigeon MCP server', () => {
     ).type
     expect(type.pattern).toBeTruthy()
     expect(type.enum).toBeUndefined()
+    expect((type as { description?: string }).description).toMatch(
+      /Catch-all types like note, other, misc, memo and general are refused/
+    )
+    const deleteType = (
+      byName.delete_feed_item.inputSchema.properties as Record<
+        string,
+        { pattern?: string; description?: string }
+      >
+    ).type
+    expect(deleteType.pattern).toBeTruthy()
+    expect(deleteType.description).not.toMatch(/refused/)
   })
 
   it('initialize returns the server instructions', async () => {
@@ -158,6 +169,21 @@ describe('pigeon MCP server', () => {
       'No layout sent; this item shows as plain text. Call get_ui_guide and save again with a ui.'
     )
     expect(saveFeedItem).toHaveBeenCalledTimes(1)
+  })
+
+  it('save_feed_item refuses a catch-all type and saves nothing', async () => {
+    const result = await save({ ...loadFixture('sample-news'), type: 'note' })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('type: "note" is too general')
+    expect(saveFeedItem).not.toHaveBeenCalled()
+  })
+
+  it('delete_feed_item accepts a refused type', async () => {
+    vi.mocked(findDeleteMatches).mockResolvedValue([])
+    const result = await del({ title: 'Heat pumps', type: 'general' })
+    expect(result.isError).toBeFalsy()
+    expect(JSON.parse(textOf(result)).status).toBe('no_match')
+    expect(findDeleteMatches).toHaveBeenCalledWith({ title: 'Heat pumps', type: 'general' })
   })
 
   it('instructions keep the visited-URL rule and allow no url', () => {

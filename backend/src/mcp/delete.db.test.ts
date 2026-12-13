@@ -6,6 +6,8 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { getFirestore } from 'firebase-admin/firestore'
 import { createRateLimiter } from '../middleware/rateLimit.js'
 import { createMcpRequestHandler } from './server.js'
+import { parseFeedItemInput } from '../items/input.js'
+import { saveFeedItem } from '../items/store.js'
 import { loadFixture } from '../testing/fixtures.js'
 
 let server: Server
@@ -43,6 +45,19 @@ async function call(name: string, args: Record<string, unknown>) {
 }
 
 describe('delete_feed_item round trip', () => {
+  it('an old item with a refused type can still be deleted by title and type', async () => {
+    const parsed = parseFeedItemInput(loadFixture('sample-news'), new Date())
+    if (!parsed.ok) throw new Error(parsed.error)
+    const { id } = await saveFeedItem(
+      { ...parsed.value, type: 'note', dedupeKey: 'note:old:2026-12-01' },
+      parsed.ui
+    )
+    const res = await call('delete_feed_item', { title: parsed.value.title, type: 'note' })
+    expect(res.isError).toBeFalsy()
+    expect(JSON.parse(res.body)).toMatchObject({ status: 'trashed', id, type: 'note' })
+    expect((await getFirestore().doc('types/note').get()).exists).toBe(false)
+  })
+
   it('a default key from an ambiguous answer deletes that one item', async () => {
     const raw = { ...loadFixture('sample-news'), title: 'Wärmepumpen  im Winter' }
     delete (raw as { dedupeKey?: string }).dedupeKey
