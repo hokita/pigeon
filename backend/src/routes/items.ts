@@ -2,6 +2,7 @@ import { Router, type Request, type RequestHandler, type Response } from 'expres
 import { decodeCursor, getItem, listItems, listTypes } from '../items/read.js'
 import { markItemRead } from '../items/store.js'
 import { trashItem } from '../items/trash.js'
+import { parseQuery } from '../items/search.js'
 
 const TYPE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 export const ID_PATTERN = /^i_[0-9a-f]{20}$/
@@ -22,7 +23,7 @@ export function guarded(handler: Handler): RequestHandler {
 }
 
 function parseListQuery(query: Request['query']) {
-  const { type, unread, limit, cursor } = query
+  const { type, unread, limit, cursor, q } = query
   if (type !== undefined && (typeof type !== 'string' || !TYPE_PATTERN.test(type))) {
     return { error: 'Invalid type' }
   }
@@ -35,10 +36,13 @@ function parseListQuery(query: Request['query']) {
   if (cursor !== undefined && (typeof cursor !== 'string' || !decodeCursor(cursor))) {
     return { error: 'Invalid cursor' }
   }
+  const terms = q === undefined ? undefined : parseQuery(q)
+  if (terms === null) return { error: 'Invalid q' }
   return {
     opts: {
       ...(type !== undefined && { type: type as string }),
       ...(unread === '1' && { unread: true }),
+      ...(terms && { terms }),
       limit: n,
       ...(cursor !== undefined && { cursor: cursor as string }),
     },
