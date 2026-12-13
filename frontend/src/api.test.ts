@@ -44,6 +44,14 @@ describe('api', () => {
     expect(mockFetch.mock.calls[0][0]).toBe('http://api.test/api/items?type=news&unread=1')
   })
 
+  it('listItems sends q after type and unread, before the cursor', async () => {
+    mockFetch.mockResolvedValue(ok({ items: [], nextCursor: null }))
+    await api.listItems({ type: 'news', unread: true, q: 'Lumen 7', cursor: 'c1' })
+    expect(mockFetch.mock.calls[0][0]).toBe(
+      'http://api.test/api/items?type=news&unread=1&q=Lumen+7&cursor=c1'
+    )
+  })
+
   it('listItems without filters calls /api/items', async () => {
     mockFetch.mockResolvedValue(ok({ items: [], nextCursor: null }))
     await api.listItems({})

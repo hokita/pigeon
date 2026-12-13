@@ -13,6 +13,7 @@ export type FeedItemSummary = {
   publishedAt: string | null
   unread: boolean
   products: FeedProductSummary[]
+  snippet?: string
 }
 
 export type FeedProduct = {
