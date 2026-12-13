@@ -3,7 +3,7 @@ import { api } from '../api'
 import { FeedCard } from '../components/FeedCard'
 import { PullIndicator } from '../pullToRefresh/PullIndicator'
 import { usePullToRefresh } from '../pullToRefresh/usePullToRefresh'
-import type { Route } from '../router'
+import type { FeedRoute, Route } from '../router'
 import type { FeedItemSummary, ItemType } from '../types'
 
 type State =
@@ -11,16 +11,28 @@ type State =
   | { status: 'error' }
   | { status: 'ready'; items: FeedItemSummary[]; nextCursor: string | null }
 
-const filterArgs = (type?: string, cursor?: string) => ({
+const filterArgs = (type?: string, unread?: boolean, cursor?: string) => ({
   ...(type && { type }),
+  ...(unread && { unread }),
   ...(cursor && { cursor }),
 })
 
+const feedRoute = (type?: string, unread?: boolean): FeedRoute => ({
+  page: 'feed',
+  ...(type && { type }),
+  ...(unread && { unread: true }),
+})
+
+const CHIP_CLASS =
+  'shrink-0 rounded-full border border-border px-3 py-1 text-sm aria-pressed:bg-primary aria-pressed:text-background'
+
 export default function FeedPage({
   type,
+  unread,
   navigate,
 }: {
   type?: string
+  unread?: boolean
   navigate: (route: Route) => void
 }) {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -34,7 +46,7 @@ export default function FeedPage({
 
   useEffect(() => {
     const current = ++generation.current
-    api.listItems(filterArgs(type)).then(
+    api.listItems(filterArgs(type, unread)).then(
       (page) => {
         if (current !== generation.current) return
         setState({ status: 'ready', ...page })
@@ -42,7 +54,7 @@ export default function FeedPage({
       },
       () => current === generation.current && setState({ status: 'error' })
     )
-  }, [type, attempt])
+  }, [type, unread, attempt])
 
   function retry() {
     setState({ status: 'loading' })
@@ -61,7 +73,7 @@ export default function FeedPage({
     const current = ++generation.current
     setLoadingMore(false)
     try {
-      const page = await api.listItems(filterArgs(type))
+      const page = await api.listItems(filterArgs(type, unread))
       if (current !== generation.current) return
       setState({ status: 'ready', ...page })
       setRefreshFailed(false)
@@ -91,7 +103,7 @@ export default function FeedPage({
     setLoadingMore(true)
     const current = generation.current
     try {
-      const page = await api.listItems(filterArgs(type, state.nextCursor))
+      const page = await api.listItems(filterArgs(type, unread, state.nextCursor))
       if (current !== generation.current) return
       setState({
         status: 'ready',
@@ -113,8 +125,8 @@ export default function FeedPage({
       key={label}
       type="button"
       aria-pressed={type === value}
-      onClick={() => navigate(value ? { page: 'feed', type: value } : { page: 'feed' })}
-      className="shrink-0 rounded-full border border-border px-3 py-1 text-sm aria-pressed:bg-primary aria-pressed:text-background"
+      onClick={() => navigate(feedRoute(value, unread))}
+      className={CHIP_CLASS}
     >
       {label}
     </button>
@@ -123,7 +135,17 @@ export default function FeedPage({
   return (
     <main className="max-w-3xl mx-auto px-4 py-6">
       <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
-      <h1 className="text-2xl font-bold mt-0 mb-4">pigeon</h1>
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <h1 className="text-2xl font-bold m-0">pigeon</h1>
+        <button
+          type="button"
+          aria-pressed={unread === true}
+          onClick={() => navigate(feedRoute(type, !unread))}
+          className={CHIP_CLASS}
+        >
+          Unread
+        </button>
+      </div>
       <nav aria-label="Filter by type" className="flex gap-2 overflow-x-auto pb-2 mb-4">
         {chip('All', undefined)}
         {filters.map((t) => chip(t, t))}
@@ -154,7 +176,9 @@ export default function FeedPage({
         </div>
       )}
       {state.status === 'ready' && state.items.length === 0 && (
-        <p className="text-muted-foreground">Nothing yet. Items Muse saves show up here.</p>
+        <p className="text-muted-foreground">
+          {unread ? 'No unread items.' : 'Nothing yet. Items Muse saves show up here.'}
+        </p>
       )}
       {state.status === 'ready' && state.items.length > 0 && (
         <ul className="list-none p-0 m-0 flex flex-col gap-3">

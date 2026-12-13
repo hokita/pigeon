@@ -6,7 +6,7 @@ import { formatDate } from '../format'
 import { PullIndicator } from '../pullToRefresh/PullIndicator'
 import { usePullToRefresh } from '../pullToRefresh/usePullToRefresh'
 import { safeLinkUrl } from '../generative-ui/safeUrl'
-import type { Route } from '../router'
+import { routePath, type FeedRoute, type Route } from '../router'
 import type { FeedSource, ItemResponse } from '../types'
 
 type State =
@@ -110,9 +110,11 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
 
 export default function ItemPage({
   id,
+  feed = { page: 'feed' },
   navigate,
 }: {
   id: string
+  feed?: FeedRoute
   navigate: (route: Route) => void
 }) {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -160,13 +162,17 @@ export default function ItemPage({
 
   const back = (e: MouseEvent) => {
     e.preventDefault()
-    navigate({ page: 'feed' })
+    navigate(feed)
   }
 
   return (
     <main className="max-w-3xl mx-auto px-4 py-6">
       <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
-      <a href="/" onClick={back} className="text-sm text-muted-foreground no-underline">
+      <a
+        href={routePath(feed)}
+        onClick={back}
+        className="text-sm text-muted-foreground no-underline"
+      >
         ← Feed
       </a>
       {state.status === 'ready' && refreshFailed && (
@@ -216,7 +222,7 @@ export default function ItemPage({
           <DeleteControl
             onDelete={async () => {
               await api.deleteItem(id)
-              navigate({ page: 'feed' })
+              navigate(feed)
             }}
           />
           <article className="max-w-3xl mx-auto">

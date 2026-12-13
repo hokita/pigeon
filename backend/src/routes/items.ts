@@ -22,10 +22,11 @@ export function guarded(handler: Handler): RequestHandler {
 }
 
 function parseListQuery(query: Request['query']) {
-  const { type, limit, cursor } = query
+  const { type, unread, limit, cursor } = query
   if (type !== undefined && (typeof type !== 'string' || !TYPE_PATTERN.test(type))) {
     return { error: 'Invalid type' }
   }
+  if (unread !== undefined && unread !== '1') return { error: 'Invalid unread' }
   let n = DEFAULT_LIMIT
   if (limit !== undefined) {
     n = typeof limit === 'string' && /^\d+$/.test(limit) ? Number(limit) : NaN
@@ -37,6 +38,7 @@ function parseListQuery(query: Request['query']) {
   return {
     opts: {
       ...(type !== undefined && { type: type as string }),
+      ...(unread === '1' && { unread: true }),
       limit: n,
       ...(cursor !== undefined && { cursor: cursor as string }),
     },

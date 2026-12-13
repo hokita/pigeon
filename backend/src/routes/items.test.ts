@@ -108,7 +108,16 @@ describe('items router', () => {
     expect(listItems).toHaveBeenCalledWith({ type: 'video', limit: 20 })
   })
 
+  it('GET /?unread=1 passes unread true with the type', async () => {
+    await request(app()).get('/api/items?unread=1&type=news')
+    expect(listItems).toHaveBeenCalledWith({ type: 'news', unread: true, limit: 20 })
+  })
+
   it.each([
+    'unread=0',
+    'unread=true',
+    'unread=',
+    'unread=1&unread=1',
     'type=Bad%20Type',
     'limit=0',
     'limit=51',
