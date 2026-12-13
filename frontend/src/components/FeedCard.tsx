@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import { formatDate, formatPrice } from '../format'
+import { Highlight } from '../search/highlight'
 import type { Route } from '../router'
 import type { FeedItemSummary } from '../types'
 
@@ -13,9 +14,11 @@ export function TypeBadge({ type }: { type: string }) {
 
 export function FeedCard({
   item,
+  q = '',
   navigate,
 }: {
   item: FeedItemSummary
+  q?: string
   navigate: (route: Route) => void
 }) {
   const product = item.products[0]
@@ -50,9 +53,19 @@ export function FeedCard({
               <span className="sr-only">Unread: </span>
             </>
           )}
-          {item.title}
+          <Highlight text={item.title} q={q} />
         </h2>
-        <p className="m-0 text-sm text-muted-foreground line-clamp-3 break-words">{item.summary}</p>
+        <p className="m-0 text-sm text-muted-foreground line-clamp-3 break-words">
+          <Highlight text={item.summary} q={q} />
+        </p>
+        {item.snippet && (
+          <p
+            data-testid="snippet"
+            className="mt-2 mb-0 border-l-2 border-border pl-2 text-sm text-muted-foreground break-words"
+          >
+            <Highlight text={item.snippet} q={q} />
+          </p>
+        )}
         {product && (
           <p className="mt-2 mb-0 text-sm [overflow-wrap:anywhere]">
             {product.name} · {formatPrice(product.price)}
