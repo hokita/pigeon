@@ -113,6 +113,41 @@ describe('items router', () => {
     expect(listItems).toHaveBeenCalledWith({ type: 'news', unread: true, limit: 20 })
   })
 
+  it('GET /?q= passes folded terms with type and unread', async () => {
+    await request(app()).get('/api/items?q=Lumen%207&type=news&unread=1')
+    expect(listItems).toHaveBeenCalledWith({
+      type: 'news',
+      unread: true,
+      terms: ['lumen', '7'],
+      limit: 20,
+    })
+  })
+
+  it('GET / without q passes no terms', async () => {
+    await request(app()).get('/api/items')
+    expect(listItems.mock.calls[0][0]).not.toHaveProperty('terms')
+  })
+
+  it.each(['q=', 'q=%20%20', `q=${'x'.repeat(101)}`, 'q=a%20b%20c%20d%20e%20f', 'q=a&q=b'])(
+    'GET /?%s is 400 Invalid q',
+    async (query) => {
+      const res = await request(app()).get(`/api/items?${query}`)
+      expect(res.status).toBe(400)
+      expect(res.body).toEqual({ error: 'Invalid q' })
+      expect(listItems).not.toHaveBeenCalled()
+    }
+  )
+
+  it('a failed search is 500 and the query text is not logged', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    listItems.mockRejectedValue(new Error('boom'))
+    const res = await request(app()).get('/api/items?q=SecretWord')
+    expect(res.status).toBe(500)
+    expect(JSON.stringify(error.mock.calls)).not.toContain('SecretWord')
+    expect(JSON.stringify(error.mock.calls).toLowerCase()).not.toContain('secretword')
+    error.mockRestore()
+  })
+
   it.each([
     'unread=0',
     'unread=true',

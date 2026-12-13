@@ -61,6 +61,7 @@ export default function App() {
           key={routePath(route)}
           type={route.type}
           unread={route.unread}
+          q={route.q}
           navigate={navigate}
         />
       )}

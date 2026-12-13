@@ -42,19 +42,22 @@ export const api = {
   listItems: async ({
     type,
     unread,
+    q,
     cursor,
   }: {
     type?: string
     unread?: boolean
+    q?: string
     cursor?: string
   }) => {
     await marksSettledOrTimeout()
     const params = new URLSearchParams()
     if (type) params.set('type', type)
     if (unread) params.set('unread', '1')
+    if (q) params.set('q', q)
     if (cursor) params.set('cursor', cursor)
     const query = params.toString()
-    return request<{ items: FeedItemSummary[]; nextCursor: string | null }>(
+    return request<{ items: FeedItemSummary[]; nextCursor: string | null; scanned?: number }>(
       `/api/items${query ? `?${query}` : ''}`
     )
   },

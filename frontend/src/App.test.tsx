@@ -17,15 +17,18 @@ vi.mock('./pages/FeedPage', () => ({
   default: ({
     type,
     unread,
+    q,
     navigate,
   }: {
     type?: string
     unread?: boolean
+    q?: string
     navigate: (r: Route) => void
   }) => (
     <div>
       feed page {type ?? 'all'}
       {unread && ' unread'}
+      {q && ` q=${q}`}
       <button onClick={() => navigate({ page: 'item', id: 'i_0123456789abcdef0123' })}>open</button>
     </div>
   ),
@@ -105,6 +108,17 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'back' }))
     expect(window.location.search).toBe('?type=news&unread=1')
     expect(screen.getByText('feed page news unread')).toBeInTheDocument()
+  })
+
+  it('back from an item returns to the search it was opened from', () => {
+    window.history.replaceState(null, '', '/?type=news&q=lumen')
+    signedIn()
+    render(<App />)
+    expect(screen.getByText('feed page news q=lumen')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'open' }))
+    fireEvent.click(screen.getByRole('button', { name: 'back' }))
+    expect(window.location.search).toBe('?type=news&q=lumen')
+    expect(screen.getByText('feed page news q=lumen')).toBeInTheDocument()
   })
 
   it('back from an item opened directly goes to the whole feed', () => {

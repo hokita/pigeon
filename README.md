@@ -14,6 +14,8 @@ browser ◄── React page ◄── renderGenerativeUI(guarded tree) ◄─�
 
 Muse sends one item (its write-up, sources, optional products with prices) plus a JSON component tree, through the `save_feed_item` MCP tool. The backend checks the item strictly and the tree against an allowlist of assistant-ui components and limits. An invalid tree never loses the item: it's saved without a tree, and the tool returns the problems so Muse can fix them. Firestore stores the item, its tree (as JSON text), one price observation per product per item, and a count per item type. The React app reads items over a REST API that only the signed-in owner can use. It checks each stored tree again and renders it with `renderGenerativeUI` from `@assistant-ui/generative-ui`. The page frame around the tree is always pigeon's own: title, "Written by Muse", type, date and a Sources footer. Viewing an item never calls an LLM.
 
+Search on the feed (`?q=`) is done by the backend: it reads the newest items in order (up to 500 per request) and keeps the ones whose title, summary, write-up, layout text, source titles or product names contain every word typed, after folding case and full-/half-width characters. Nothing is indexed and no text leaves Firestore and Cloud Run.
+
 An image Muse has as a file (for example a generated hero illustration) is uploaded first: `create_image_upload` returns a one-time link, Muse PUTs the file there, and the backend checks it and stores it in Firestore. The returned `https://<frontend host>/images/<sha256>.<ext>` URL goes into an `Image` node like any other image; Firebase Hosting routes `/images/**` to the backend, which serves it.
 
 ## Major files
@@ -27,11 +29,13 @@ An image Muse has as a file (for example a generated hero illustration) is uploa
 | `backend/src/urls.ts` | Link/image URL safety and the generic product identity (`productKey` or canonical URL) |
 | `backend/src/items/store.ts` | The save transaction: full replace on re-save, observations, product fields, stored price change, type counts |
 | `backend/src/items/read.ts`, `routes/items.ts` | Feed, type list and item detail (history up to the item's own observation) over REST |
+| `backend/src/items/search.ts` | Feed search: the searchable text of an item, folding, matching, snippets and the bounded scan |
 | `backend/src/items/trash.ts`, `effects.ts`, `routes/trash.ts` | Trash: moving an item to `trash/{id}` and back (undoing and redoing its prices and type count), the Trash list, and finding the item Muse names |
 | `backend/src/middleware/` | Firebase sign-in + `ALLOWED_EMAILS`, MCP Bearer token (hashed constant-time compare), HTTPS, rate limiter |
 | `frontend/src/generative-ui/` | pigeon's component library, safe Markdown, render guard, fallback tree, `PriceHistory`, vendored CSS |
 | `frontend/src/components/ItemRenderer.tsx` | Migrate → guard → render, with the fallback and an error boundary |
-| `frontend/src/pages/` | Sign-in, feed (type filter, Load more), item (with Delete) and Trash pages |
+| `frontend/src/pages/` | Sign-in, feed (search, type filter, Unread, Load more), item (with Delete) and Trash pages |
+| `frontend/src/search/` | Search term folding and highlighting on feed cards |
 | `fixtures/` | Sample `save_feed_item` inputs shared by every test layer |
 | `e2e/` | Playwright tests of the whole flow against the emulators |
 | `scripts/` | Node pin check, CSS vendoring, local seeding |
