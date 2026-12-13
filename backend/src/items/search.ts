@@ -39,7 +39,10 @@ function plainMarkdown(markdown: string): string {
   return markdown
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/https?:\/\/\S+/g, ' ')
-    .replace(/[*_`~#>]+/g, '')
+    .replace(/^[ \t]*(?:#{1,6}|>+)[ \t]+/gm, '')
+    .replace(/(\*\*|__|~~|`)(\S(?:.*?\S)?)\1/g, '$2')
+    .replace(/(^|[^\w*])\*(\S(?:[^*]*?\S)?)\*(?![\w*])/g, '$1$2')
+    .replace(/(^|[^\w_])_(\S(?:[^_]*?\S)?)_(?!\w)/g, '$1$2')
 }
 
 function treeText(uiJson: unknown): string[] {

@@ -130,6 +130,24 @@ describe('searchableText', () => {
   })
 })
 
+describe('Markdown characters inside ordinary text', () => {
+  const doc = (markdown: string) => ({ ...storedWith(null, markdown), uiJson: null })
+  const writeUp = doc('## Languages\n\n> Supports C# and snake_case identifiers, and **bold** too.')
+
+  it.each([['C#'], ['snake_case'], ['c# snake_case']])('q=%s matches a write-up-only item', (q) => {
+    const terms = parseQuery(q)!
+    expect(matchesAll(searchableText(writeUp), terms)).toBe(true)
+  })
+
+  it('the snippet keeps C# and snake_case and drops emphasis, heading and quote markers', () => {
+    const snippet = snippetFor(writeUp, parseQuery('snake_case')!)
+    expect(snippet).toContain('Supports C# and snake_case identifiers, and bold too.')
+    expect(snippet).not.toContain('**')
+    expect(snippet).not.toContain('## ')
+    expect(snippet).not.toContain('> ')
+  })
+})
+
 describe('matchesAll', () => {
   const text = { head: 'small models', body: 'kestrel mini' }
 
