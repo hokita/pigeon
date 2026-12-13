@@ -252,7 +252,7 @@ describe('saveFeedItem', () => {
     expect((await type('note'))!.count).toBe(1)
     const relabelled = await saveFeedItem({ ...value, type: 'research' }, ui)
     expect(relabelled).toEqual({ id: legacy.id, status: 'updated' })
-    expect((await item(legacy.id)).type).toBe('research')
+    expect((await db().doc(`items/${legacy.id}`).get()).get('type')).toBe('research')
     expect(await type('note')).toBeUndefined()
     expect((await type('research'))!.count).toBe(1)
   })
