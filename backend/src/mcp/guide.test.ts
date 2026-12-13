@@ -75,5 +75,8 @@ describe('get_ui_guide examples', () => {
       'Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash, where the owner can restore it.'
     )
     expect(guide).toContain('### digest')
+    expect(guide).toContain(
+      "To show an image you have as a file, upload it with create_image_upload and use the returned url as the Image node's src, unchanged."
+    )
   })
 })

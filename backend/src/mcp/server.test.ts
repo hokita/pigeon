@@ -12,6 +12,9 @@ vi.mock('../items/trash.js', () => ({
   findDeleteMatches: vi.fn(),
   trashItem: vi.fn(),
 }))
+vi.mock('../images/uploads.js', () => ({
+  createUploadToken: vi.fn(),
+}))
 vi.mock('../items/read.js', async (orig) => ({
   ...(await orig<typeof import('../items/read.js')>()),
   listTypes: vi.fn(),
@@ -20,6 +23,7 @@ vi.mock('../items/read.js', async (orig) => ({
 import { itemIdFor, saveFeedItem } from '../items/store.js'
 import { listTypes } from '../items/read.js'
 import { findDeleteMatches, trashItem, type DeleteMatch } from '../items/trash.js'
+import { createUploadToken } from '../images/uploads.js'
 import { createRateLimiter, type RateLimiter } from '../middleware/rateLimit.js'
 import { createMcpRequestHandler, MISSING_UI_HINT, SERVER_INSTRUCTIONS } from './server.js'
 import { ALLOWED_TYPES } from '../ui/library.js'
@@ -90,6 +94,7 @@ describe('pigeon MCP server', () => {
   it('lists save_feed_item and get_ui_guide with annotations', async () => {
     const { tools } = await (await connect()).listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'create_image_upload',
       'delete_feed_item',
       'get_ui_guide',
       'save_feed_item',
@@ -433,6 +438,78 @@ describe('pigeon MCP server', () => {
       vi.mocked(findDeleteMatches).mockResolvedValue([])
       expect((await del({ title: 'X' })).isError).toBeFalsy()
       expect(textOf(await del({ title: 'X' }))).toMatch(/^Rate limit reached/)
+    })
+  })
+
+  describe('create_image_upload', () => {
+    const EXPIRES = new Date('2026-12-13T00:10:00.000Z')
+    const upload = async (args: Record<string, unknown>) =>
+      (await connect()).callTool({ name: 'create_image_upload', arguments: args })
+
+    beforeEach(() => {
+      vi.mocked(createUploadToken).mockResolvedValue({ token: 'tok123', expiresAt: EXPIRES })
+    })
+
+    it('returns a single-use upload link on the origin the client called', async () => {
+      const res = await upload({ contentType: 'image/webp' })
+      expect(res.isError).toBeFalsy()
+      expect(JSON.parse(textOf(res))).toEqual({
+        uploadUrl: `${url.origin}/uploads/tok123`,
+        method: 'PUT',
+        headers: { 'Content-Type': 'image/webp' },
+        maxBytes: 800000,
+        expiresAt: EXPIRES.toISOString(),
+      })
+      expect(createUploadToken).toHaveBeenCalledWith('image/webp', expect.any(Date))
+    })
+
+    it('uses the forwarded protocol behind a proxy', async () => {
+      const client = new Client({ name: 'test', version: '0' })
+      await client.connect(
+        new StreamableHTTPClientTransport(url, {
+          requestInit: { headers: { 'X-Forwarded-Proto': 'https' } },
+        })
+      )
+      clients.push(client)
+      const res = await client.callTool({
+        name: 'create_image_upload',
+        arguments: { contentType: 'image/png' },
+      })
+      expect(JSON.parse(textOf(res)).uploadUrl).toBe(`https://${url.host}/uploads/tok123`)
+    })
+
+    it('rejects SVG and other types', async () => {
+      const res = await upload({ contentType: 'image/svg+xml' })
+      expect(res.isError).toBe(true)
+      expect(createUploadToken).not.toHaveBeenCalled()
+    })
+
+    it('describes the PUT step and the 800 KB limit, and is not destructive', async () => {
+      const { tools } = await (await connect()).listTools()
+      const tool = tools.find((t) => t.name === 'create_image_upload')
+      expect(tool?.description).toContain('PUT')
+      expect(tool?.description).toContain('800 KB')
+      expect(tool?.annotations).toMatchObject({ destructiveHint: false, idempotentHint: false })
+    })
+
+    it('instructions tell clients to upload images and use the returned url', () => {
+      expect(SERVER_INSTRUCTIONS).toContain('create_image_upload')
+      expect(SERVER_INSTRUCTIONS).toContain("use the returned url as the Image node's src")
+    })
+
+    it('a store failure is Internal error', async () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.mocked(createUploadToken).mockRejectedValue(new Error('down'))
+      const res = await upload({ contentType: 'image/png' })
+      expect(res.isError).toBe(true)
+      expect(textOf(res)).toBe('Internal error')
+      errSpy.mockRestore()
+    })
+
+    it('counts against the rate limit', async () => {
+      limiter = createRateLimiter({ limit: 1, windowMs: 3_600_000 })
+      expect((await upload({ contentType: 'image/png' })).isError).toBeFalsy()
+      expect(textOf(await upload({ contentType: 'image/png' }))).toMatch(/^Rate limit reached/)
     })
   })
 

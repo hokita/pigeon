@@ -176,6 +176,7 @@ export function uiGuideText(existingTypes: string[]): string {
     "- You don't need Citation nodes: pigeon lists content.sources on the page when there are any.",
     '- Use only URLs you actually visited; leave url out when there is none, and never invent one.',
     '- Images must be https.',
+    "- To show an image you have as a file, upload it with create_image_upload and use the returned url as the Image node's src, unchanged.",
     "- Items don't need sources: your own notes, findings and summaries can have none.",
     `- Item types already in use: ${existingTypes.length > 0 ? existingTypes.join(', ') : '(none yet)'}. Reuse one when it fits; otherwise pick a short lowercase slug.`,
     '- Always send ui. If save_feed_item returns uiStatus "missing", call get_ui_guide and save again with the same dedupeKey and a ui.',
