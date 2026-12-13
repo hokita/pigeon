@@ -33,4 +33,8 @@ describe('safeImageUrl', () => {
       'https://images.example.com/a.png'
     )
   })
+  it('accepts an uploaded image URL on the app domain', () => {
+    const url = `https://pigeon.example.com/images/${'a'.repeat(64)}.webp`
+    expect(safeImageUrl(url)).toBe(url)
+  })
 })
