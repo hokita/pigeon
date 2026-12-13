@@ -80,7 +80,7 @@ export const saveFeedItemShape = {
         .max(30)
         .default([])
         .describe(
-          'What this item is based on, 0 to 30. Leave it empty for your own notes, findings or summaries. The page lists them under Sources.'
+          'What this item is based on, 0 to 30. Leave it empty for your own findings or summaries. The page lists them under Sources.'
         ),
     })
     .describe('The item itself: your write-up and its sources, if any.'),

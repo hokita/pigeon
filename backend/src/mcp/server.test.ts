@@ -201,7 +201,8 @@ describe('pigeon MCP server', () => {
     >
     const sources = props.content.properties!.sources
     expect(sources.description).toMatch(/0 to 30/)
-    expect(sources.description).toMatch(/notes/)
+    expect(sources.description).toMatch(/your own findings or summaries/)
+    expect(sources.description).not.toMatch(/notes/)
     expect(sources.items!.properties!.url.description).toMatch(/Leave it out/)
   })
 
@@ -303,7 +304,7 @@ describe('pigeon MCP server', () => {
     )
     expect(guide).toContain('- Images must be https.')
     expect(guide).toContain(
-      "Items don't need sources: your own notes, findings and summaries can have none."
+      "Items don't need sources: your own findings and summaries can have none."
     )
     expect(guide).not.toContain('Use only URLs you actually visited. Images must be https.')
   })

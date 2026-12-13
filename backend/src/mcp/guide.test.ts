@@ -79,4 +79,26 @@ describe('get_ui_guide examples', () => {
       "To show an image you have as a file, upload it with create_image_upload and use the returned url as the Image node's src, unchanged."
     )
   })
+
+  it('leaves refused types out of the types in use', () => {
+    expect(uiGuideText(['news', 'note', 'research', 'misc'])).toContain(
+      '- Item types already in use: news, research.'
+    )
+  })
+
+  it('prints none yet when only refused types exist', () => {
+    expect(uiGuideText(['note'])).toContain('- Item types already in use: (none yet).')
+  })
+
+  it('asks for a specific type', () => {
+    expect(uiGuideText([])).toContain(
+      '- Pick a type for what the item is about (dev, health, news, price-watch, research, …); catch-all types like note, other, misc, memo and general are refused.'
+    )
+  })
+
+  it('no longer calls sourceless items notes', () => {
+    const guide = uiGuideText([])
+    expect(guide).toContain('your own findings and summaries can have none')
+    expect(guide).not.toContain('your own notes')
+  })
 })
