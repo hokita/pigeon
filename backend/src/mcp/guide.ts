@@ -1,4 +1,5 @@
 import { ALLOWED_TYPES, schemaLibrary, uiGuideSchema } from '../ui/library.js'
+import { REFUSED_TYPES } from '../items/input.js'
 import { UI_LIMITS } from '../ui/limits.js'
 
 export const GUIDE_EXAMPLES = {
@@ -163,6 +164,7 @@ export const GUIDE_EXAMPLES = {
 
 export function uiGuideText(existingTypes: string[]): string {
   const lib = schemaLibrary()
+  const typesInUse = existingTypes.filter((t) => !REFUSED_TYPES.includes(t))
   const components = ALLOWED_TYPES.map((t) => `- ${t}: ${lib[t].description}`).join('\n')
   return [
     '# pigeon UI guide (schemaVersion 1)',
@@ -177,8 +179,9 @@ export function uiGuideText(existingTypes: string[]): string {
     '- Use only URLs you actually visited; leave url out when there is none, and never invent one.',
     '- Images must be https.',
     "- To show an image you have as a file, upload it with create_image_upload and use the returned url as the Image node's src, unchanged.",
-    "- Items don't need sources: your own notes, findings and summaries can have none.",
-    `- Item types already in use: ${existingTypes.length > 0 ? existingTypes.join(', ') : '(none yet)'}. Reuse one when it fits; otherwise pick a short lowercase slug.`,
+    "- Items don't need sources: your own findings and summaries can have none.",
+    `- Item types already in use: ${typesInUse.length > 0 ? typesInUse.join(', ') : '(none yet)'}. Reuse one when it fits; otherwise pick a short lowercase slug.`,
+    '- Pick a type for what the item is about (dev, health, news, price-watch, research, …); catch-all types like note, other, misc, memo and general are refused.',
     '- Always send ui. If save_feed_item returns uiStatus "missing", call get_ui_guide and save again with the same dedupeKey and a ui.',
     '- If save_feed_item returns uiStatus "invalid", fix the listed issues and save again with the same dedupeKey.',
     '- Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash, where the owner can restore it.',

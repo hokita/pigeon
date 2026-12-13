@@ -113,6 +113,17 @@ describe('pigeon MCP server', () => {
     ).type
     expect(type.pattern).toBeTruthy()
     expect(type.enum).toBeUndefined()
+    expect((type as { description?: string }).description).toMatch(
+      /Catch-all types like note, other, misc, memo and general are refused/
+    )
+    const deleteType = (
+      byName.delete_feed_item.inputSchema.properties as Record<
+        string,
+        { pattern?: string; description?: string }
+      >
+    ).type
+    expect(deleteType.pattern).toBeTruthy()
+    expect(deleteType.description).not.toMatch(/refused/)
   })
 
   it('initialize returns the server instructions', async () => {
@@ -160,6 +171,21 @@ describe('pigeon MCP server', () => {
     expect(saveFeedItem).toHaveBeenCalledTimes(1)
   })
 
+  it('save_feed_item refuses a catch-all type and saves nothing', async () => {
+    const result = await save({ ...loadFixture('sample-news'), type: 'note' })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('type: "note" is too general')
+    expect(saveFeedItem).not.toHaveBeenCalled()
+  })
+
+  it('delete_feed_item accepts a refused type', async () => {
+    vi.mocked(findDeleteMatches).mockResolvedValue([])
+    const result = await del({ title: 'Heat pumps', type: 'general' })
+    expect(result.isError).toBeFalsy()
+    expect(JSON.parse(textOf(result)).status).toBe('no_match')
+    expect(findDeleteMatches).toHaveBeenCalledWith({ title: 'Heat pumps', type: 'general' })
+  })
+
   it('instructions keep the visited-URL rule and allow no url', () => {
     expect(SERVER_INSTRUCTIONS).toContain(
       'Use only URLs you actually visited; leave url out when there is none, and never invent one.'
@@ -175,7 +201,8 @@ describe('pigeon MCP server', () => {
     >
     const sources = props.content.properties!.sources
     expect(sources.description).toMatch(/0 to 30/)
-    expect(sources.description).toMatch(/notes/)
+    expect(sources.description).toMatch(/your own findings or summaries/)
+    expect(sources.description).not.toMatch(/notes/)
     expect(sources.items!.properties!.url.description).toMatch(/Leave it out/)
   })
 
@@ -277,7 +304,7 @@ describe('pigeon MCP server', () => {
     )
     expect(guide).toContain('- Images must be https.')
     expect(guide).toContain(
-      "Items don't need sources: your own notes, findings and summaries can have none."
+      "Items don't need sources: your own findings and summaries can have none."
     )
     expect(guide).not.toContain('Use only URLs you actually visited. Images must be https.')
   })

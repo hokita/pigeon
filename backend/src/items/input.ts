@@ -8,6 +8,8 @@ const KEY_PATTERN = /^[A-Za-z0-9:._/-]{1,200}$/
 const CLOCK_SKEW_MS = 5 * 60_000
 const MAX_ERRORS = 10
 
+export const REFUSED_TYPES: readonly string[] = ['note', 'other', 'misc', 'memo', 'general']
+
 const urlString = (check: (v: string) => string | null) =>
   z.string().superRefine((v, ctx) => {
     const message = check(v)
@@ -22,7 +24,7 @@ export const saveFeedItemShape = {
     .string()
     .regex(TYPE_PATTERN, 'Must be a short lowercase slug like news, research or price-watch')
     .describe(
-      'What kind of item this is: a short lowercase slug such as news, research or price-watch. Reuse a type get_ui_guide lists when one fits.'
+      'What the item is about, as a short lowercase slug such as dev, health, news, price-watch or research. Reuse a type get_ui_guide lists when one fits. Catch-all types like note, other, misc, memo and general are refused.'
     ),
   title: z.string().trim().min(1).max(200).describe('Headline shown in the feed and on the page.'),
   summary: z
@@ -78,7 +80,7 @@ export const saveFeedItemShape = {
         .max(30)
         .default([])
         .describe(
-          'What this item is based on, 0 to 30. Leave it empty for your own notes, findings or summaries. The page lists them under Sources.'
+          'What this item is based on, 0 to 30. Leave it empty for your own findings or summaries. The page lists them under Sources.'
         ),
     })
     .describe('The item itself: your write-up and its sources, if any.'),
@@ -249,6 +251,12 @@ export function parseFeedItemInput(raw: unknown, now: Date): ParseResult {
   const input = parsed.data
 
   const extraIssues: { path: PropertyKey[]; message: string }[] = []
+  if (REFUSED_TYPES.includes(input.type)) {
+    extraIssues.push({
+      path: ['type'],
+      message: `"${input.type}" is too general; pick a type for what the item is about, e.g. dev, health, news, price-watch or research`,
+    })
+  }
   const products = (input.products ?? []).map((p, i): FeedProductInput => {
     const observedAt = p.observedAt ? new Date(p.observedAt) : now
     if (observedAt.getTime() > now.getTime() + CLOCK_SKEW_MS) {
