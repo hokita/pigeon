@@ -95,24 +95,59 @@ jobs:
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
 
-      - name: Pull the deployed image
-        id: pull
+      - name: Resolve the deployed image
+        id: resolve
         run: |
+          set -euo pipefail
           rev=$(gcloud run services describe pigeon-backend --region "$REGION" --project "$PROJECT_ID" --format='value(status.latestReadyRevisionName)')
           img=$(gcloud run revisions describe "$rev" --region "$REGION" --project "$PROJECT_ID" --format='value(status.imageDigest)')
-          docker pull "$img"
-          echo "img=$img" >> "$GITHUB_OUTPUT"
+          if [ -z "$rev" ] || [ -z "$img" ]; then
+            echo "Could not resolve the serving revision or image (revision='$rev', image='$img')" >&2
+            exit 1
+          fi
+          echo "IMG=$img" >> "$GITHUB_ENV"
+          echo "SBOM_CACHE_KEY=$(node scripts/deployed-sbom.mjs cache-key "$img")" >> "$GITHUB_ENV"
+          echo "Serving revision: $rev"
+          echo "Serving image: $img"
+
+      - name: Install ORAS
+        run: scripts/install-oras.sh
+
+      - name: Fetch deployed image SBOM
+        id: attached
+        run: scripts/deployed-sbom.sh fetch "$IMG" "$RUNNER_TEMP/deployed-sbom" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached SBOM
+        id: cached
+        if: steps.attached.outputs.found != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/deployed-sbom
+          key: ${{ env.SBOM_CACHE_KEY }}
+
+      - name: Pull the deployed image
+        if: steps.attached.outputs.found != 'true' && steps.cached.outputs.cache-hit != 'true'
+        run: docker pull "$IMG"
+
+      - name: Generate SBOM from the pulled image
+        if: steps.attached.outputs.found != 'true' && steps.cached.outputs.cache-hit != 'true'
+        run: scripts/deployed-sbom.sh generate "$IMG" "$RUNNER_TEMP/deployed-sbom"
+
+      - name: Cache generated SBOM
+        if: steps.attached.outputs.found != 'true' && steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/deployed-sbom
+          key: ${{ env.SBOM_CACHE_KEY }}
 
       - name: Scan deployed image
-        env:
-          IMG: ${{ steps.pull.outputs.img }}
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$IMG"
+        run: scripts/deployed-sbom.sh scan "$RUNNER_TEMP/deployed-sbom"
 
       - name: Check deployed Node version
-        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
-        env:
-          IMG: ${{ steps.pull.outputs.img }}
+        if: ${{ !cancelled() && steps.resolve.outcome == 'success' }}
         run: |
-          v=$(docker run --rm --entrypoint node "$IMG" --version)
+          set -euo pipefail
+          v=$(docker buildx imagetools inspect "$IMG" --format '{{json .Image.Config.Env}}' | node scripts/deployed-sbom.mjs node-version)
+          echo "Deployed Node: $v"
           curl -fsS --retry 3 --retry-all-errors https://nodejs.org/dist/index.json -o "$RUNNER_TEMP/index.json"
           node scripts/node-security.mjs --current "$v" --index "$RUNNER_TEMP/index.json"
