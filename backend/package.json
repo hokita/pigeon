@@ -38,7 +38,7 @@
     "@types/node": "26.6.6",
     "@types/supertest": "7.2.1",
     "eslint": "10.15.0",
-    "firebase-tools": "15.39.0",
+    "firebase-tools": "16.0.1",
     "prettier": "3.10.1",
     "supertest": "7.3.2",
     "tsx": "4.23.15",
