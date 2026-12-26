@@ -1,8 +1,8 @@
-export type PriceChange = { amount: number; percent: number }
+type PriceChange = { amount: number; percent: number }
 
 export type PricePoint = { observedAt: string; price: number }
 
-export type FeedProductSummary = { name: string; price: number; change?: PriceChange }
+type FeedProductSummary = { name: string; price: number; change?: PriceChange }
 
 export type FeedItemSummary = {
   id: string
@@ -32,7 +32,7 @@ export type FeedProduct = {
 
 export type FeedSource = { title: string; url?: string; publisher?: string; publishedAt?: string }
 
-export type StoredUi = { schemaVersion: number; root: unknown }
+type StoredUi = { schemaVersion: number; root: unknown }
 
 export type FeedItemDetail = Omit<FeedItemSummary, 'products'> & {
   updatedAt: string

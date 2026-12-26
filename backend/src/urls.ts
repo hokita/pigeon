@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { isIP } from 'node:net'
 import { UI_LIMITS } from './ui/limits.js'
 
-export const TRACKING_PARAMS: readonly string[] = [
+const TRACKING_PARAMS: readonly string[] = [
   'fbclid',
   'gclid',
   'gbraid',

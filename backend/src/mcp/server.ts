@@ -80,7 +80,7 @@ function requestOrigin(request: globalThis.Request | undefined): string | undefi
   return `${protocol}://${host}`
 }
 
-export function createPigeonMcpServer({
+function createPigeonMcpServer({
   limiter,
   frontendUrl,
   uploadOrigin,

@@ -1,7 +1,7 @@
 export const PULL_THRESHOLD = 64
 export const PULL_MAX = 96
 export const PULL_RESISTANCE = 0.5
-export const DIRECTION_SLOP = 8
+const DIRECTION_SLOP = 8
 
 export type Point = { x: number; y: number }
 
