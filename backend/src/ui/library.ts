@@ -26,7 +26,7 @@ export const ALLOWED_TYPES: readonly string[] = [
   'PriceHistory',
 ]
 
-export const PRICE_HISTORY_DESCRIPTION =
+const PRICE_HISTORY_DESCRIPTION =
   "A line chart of one product's price history, drawn by pigeon from its recorded observations. " +
   "Set `product` to that product's productKey or url from this item's products. Never put prices here."
 

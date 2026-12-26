@@ -9,13 +9,13 @@ import type { StoredUi } from '../ui/validate.js'
 import type { PriceChange } from './store.js'
 import { scanForMatches, type ScannedDoc } from './search.js'
 
-export { SEARCH_BATCH, SEARCH_BUDGET } from './search.js'
+export { SEARCH_BUDGET } from './search.js'
 
 const MAX_HISTORY = 365
 
 export type PricePoint = { observedAt: string; price: number }
 
-export type FeedProductSummary = { name: string; price: number; change?: PriceChange }
+type FeedProductSummary = { name: string; price: number; change?: PriceChange }
 
 export type FeedItemSummary = {
   id: string
@@ -29,7 +29,7 @@ export type FeedItemSummary = {
   snippet?: string
 }
 
-export type FeedProduct = {
+type FeedProduct = {
   productId: string
   productKey?: string
   name: string
@@ -43,7 +43,7 @@ export type FeedProduct = {
   change?: PriceChange
 }
 
-export type FeedSource = { title: string; url?: string; publisher?: string; publishedAt?: string }
+type FeedSource = { title: string; url?: string; publisher?: string; publishedAt?: string }
 
 export type FeedItemDetail = Omit<FeedItemSummary, 'products'> & {
   updatedAt: string

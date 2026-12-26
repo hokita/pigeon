@@ -2,7 +2,7 @@ import type { z } from 'zod'
 import { ALLOWED_TYPES, CONTAINER_TYPES, propSchema } from './library.js'
 import { MAX_ISSUES, UI_LIMITS } from './limits.js'
 
-export type UiChild = UiNode | string | number
+type UiChild = UiNode | string | number
 export type UiNode = { $type: string; children?: UiChild | UiChild[]; [prop: string]: unknown }
 export type StoredUi = { schemaVersion: 1; root: UiNode }
 export type UiIssue = { path: string; message: string }

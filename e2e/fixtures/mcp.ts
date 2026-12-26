@@ -2,19 +2,19 @@ import { readFileSync } from 'node:fs'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 
 export const MCP_URL = 'http://127.0.0.1:8190/mcp'
-export const MCP_TOKEN = 'e2e-mcp-token-' + 'x'.repeat(50)
+const MCP_TOKEN = 'e2e-mcp-token-' + 'x'.repeat(50)
 
 export type FixtureName =
   'sample-news' | 'sample-research' | 'sample-price-drop' | 'sample-invalid-ui'
 
-export type FixtureSource = {
+type FixtureSource = {
   title: string
   url?: string
   publisher?: string
   publishedAt?: string
 }
 
-export type FixtureProduct = {
+type FixtureProduct = {
   name: string
   url: string
   price: number
@@ -26,14 +26,14 @@ export type FixtureProduct = {
   observedAt?: string
 }
 
-export type FixtureNode = {
+type FixtureNode = {
   _type: string
   product?: string
   children?: FixtureNode[]
   [key: string]: unknown
 }
 
-export type FixtureRoot = FixtureNode & { children: FixtureNode[] }
+type FixtureRoot = FixtureNode & { children: FixtureNode[] }
 
 export type Fixture = {
   type: string

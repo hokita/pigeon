@@ -7,8 +7,8 @@ import { renderLibrary } from '../generative-ui/renderLibrary'
 import type { ItemResponse } from '../types'
 import { RenderBoundary } from './RenderBoundary'
 
-export const FALLBACK_NOTE = "Showing the saved content; the layout Muse sent couldn't be used."
-export const MISSING_NOTE = "Muse didn't send a layout for this item."
+const FALLBACK_NOTE = "Showing the saved content; the layout Muse sent couldn't be used."
+const MISSING_NOTE = "Muse didn't send a layout for this item."
 
 type Props = { response: ItemResponse; library?: GenerativeUILibrary }
 

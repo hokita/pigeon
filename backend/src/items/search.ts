@@ -1,7 +1,7 @@
 import type { DocumentData } from 'firebase-admin/firestore'
 
-export const MAX_QUERY_LENGTH = 100
-export const MAX_QUERY_TERMS = 5
+const MAX_QUERY_LENGTH = 100
+const MAX_QUERY_TERMS = 5
 const SNIPPET_LENGTH = 120
 const SNIPPET_LEAD = 30
 
