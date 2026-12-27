@@ -22,6 +22,7 @@
     "@assistant-ui/generative-ui": "0.0.11",
     "@assistant-ui/react": "0.15.36",
     "firebase": "13.3.0",
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
