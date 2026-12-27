@@ -24,7 +24,7 @@ function TrashRow({ item, onRestored }: { item: TrashItem; onRestored: () => voi
   }
 
   return (
-    <li className="rounded-lg border border-border p-4">
+    <li className="rounded-box border border-border p-4">
       <p className="m-0 font-semibold break-words">{item.title}</p>
       <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mt-1 mb-3">
         <TypeBadge type={item.type} />
@@ -36,7 +36,7 @@ function TrashRow({ item, onRestored }: { item: TrashItem; onRestored: () => voi
         type="button"
         onClick={() => void restore()}
         disabled={busy}
-        className="rounded-md border border-border px-4 py-2"
+        className="rounded-box border border-border px-4 py-2"
       >
         Restore
       </button>
@@ -97,7 +97,7 @@ export default function TrashPage({ navigate }: { navigate: (route: Route) => vo
               setState({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-md border border-border px-4 py-2"
+            className="rounded-box border border-border px-4 py-2"
           >
             Retry
           </button>

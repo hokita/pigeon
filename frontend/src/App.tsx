@@ -47,7 +47,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => void signOut(auth)}
-          className="text-sm text-muted-foreground rounded-md border border-border px-3 py-1"
+          className="text-sm text-muted-foreground rounded-box border border-border px-3 py-1"
         >
           Sign out
         </button>

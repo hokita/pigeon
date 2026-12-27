@@ -32,7 +32,7 @@ export function FeedCard({
       <a
         href={`/items/${item.id}`}
         onClick={onClick}
-        className="block rounded-lg border border-border bg-card p-4 no-underline text-inherit hover:bg-muted"
+        className="block rounded-box border border-border bg-card p-4 no-underline text-inherit hover:bg-muted"
       >
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <TypeBadge type={item.type} />

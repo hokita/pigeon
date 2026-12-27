@@ -26,8 +26,14 @@ const FONT_SIZE_SCALE = {
   '1.125em': '1rem',
 }
 
-const onScale = (key, value) =>
-  key === 'font-size' ? (FONT_SIZE_SCALE[value] ?? value) : value
+const ONE_RADIUS = {
+  'calc(var(--radius) - 2px)': 'var(--radius)',
+  'calc(var(--radius) - 4px)': 'var(--radius)',
+}
+
+const TOKEN_MAPS = { 'font-size': FONT_SIZE_SCALE, 'border-radius': ONE_RADIUS }
+
+const onScale = (key, value) => TOKEN_MAPS[key]?.[value] ?? value
 
 function block(selector, body, indent) {
   const pad = '  '.repeat(indent)
