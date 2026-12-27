@@ -8,7 +8,7 @@ export function Highlight({ text, q }: { text: string; q: string }) {
   for (const [start, end] of ranges) {
     if (start > at) out.push(text.slice(at, start))
     out.push(
-      <mark key={start} className="rounded-sm bg-yellow-200 px-0.5 text-inherit dark:bg-yellow-700">
+      <mark key={start} className="bg-yellow-200 px-0.5 text-inherit dark:bg-yellow-700">
         {text.slice(start, end)}
       </mark>
     )

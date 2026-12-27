@@ -32,7 +32,7 @@ const scopeWords = (type?: string, unread?: boolean) =>
     .map((w) => `${w} `)
     .join('')
 
-const BUTTON_CLASS = 'rounded-md border border-border px-4 py-2'
+const BUTTON_CLASS = 'rounded-box border border-border px-4 py-2'
 
 const CHIP_CLASS =
   'shrink-0 rounded-full border border-border px-3 py-1 text-sm aria-pressed:bg-primary aria-pressed:text-background'
@@ -229,7 +229,7 @@ export default function FeedPage({
           <button
             type="button"
             onClick={retry}
-            className="rounded-md border border-border px-4 py-2"
+            className="rounded-box border border-border px-4 py-2"
           >
             Retry
           </button>
@@ -241,7 +241,7 @@ export default function FeedPage({
           <button
             type="button"
             onClick={pull.refresh}
-            className="rounded-md border border-border px-4 py-2"
+            className="rounded-box border border-border px-4 py-2"
           >
             Retry
           </button>
@@ -300,7 +300,7 @@ export default function FeedPage({
           type="button"
           onClick={loadMore}
           disabled={loadingMore || pull.refreshing}
-          className="mt-4 w-full rounded-md border border-border px-4 py-2"
+          className="mt-4 w-full rounded-box border border-border px-4 py-2"
         >
           {q ? 'Search older items' : 'Load more'}
         </button>

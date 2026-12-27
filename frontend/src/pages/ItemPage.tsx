@@ -70,7 +70,7 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
       <button
         type="button"
         onClick={() => setAsking(true)}
-        className="text-sm text-muted-foreground rounded-md border border-border px-3 py-1 mb-6"
+        className="text-sm text-muted-foreground rounded-box border border-border px-3 py-1 mb-6"
       >
         Delete
       </button>
@@ -87,7 +87,7 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
         type="button"
         onClick={() => void confirm()}
         disabled={busy}
-        className="rounded-md border border-border px-3 py-1 font-semibold"
+        className="rounded-box border border-border px-3 py-1 font-semibold"
       >
         Move to Trash
       </button>
@@ -95,7 +95,7 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
         type="button"
         onClick={() => setAsking(false)}
         disabled={busy}
-        className="rounded-md border border-border px-3 py-1"
+        className="rounded-box border border-border px-3 py-1"
       >
         Cancel
       </button>
@@ -181,7 +181,7 @@ export default function ItemPage({
           <button
             type="button"
             onClick={pull.refresh}
-            className="rounded-md border border-border px-4 py-2"
+            className="rounded-box border border-border px-4 py-2"
           >
             Retry
           </button>
@@ -198,7 +198,7 @@ export default function ItemPage({
               setState({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-md border border-border px-4 py-2"
+            className="rounded-box border border-border px-4 py-2"
           >
             Retry
           </button>

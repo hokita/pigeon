@@ -25,12 +25,12 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-dvh gap-6 px-4">
-      <div className="flex flex-col items-center gap-4 bg-card border border-border rounded-lg shadow-sm px-10 py-8">
+      <div className="flex flex-col items-center gap-4 bg-card border border-border rounded-box shadow-sm px-10 py-8">
         <h1 className="text-2xl font-bold m-0">pigeon</h1>
         <p className="text-sm text-muted-foreground m-0">What Muse found for you</p>
         <button
           onClick={handleSignIn}
-          className="px-6 py-3 text-base cursor-pointer rounded-md border border-border hover:bg-muted"
+          className="px-6 py-3 text-base cursor-pointer rounded-box border border-border hover:bg-muted"
         >
           Sign in with Google
         </button>

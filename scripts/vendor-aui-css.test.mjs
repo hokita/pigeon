@@ -58,3 +58,15 @@ test('keeps on-scale sizes, relative sizes and other properties as they are', ()
   assert.match(css, /font-size: var\(--aui-control-font-size, 0\.875rem\);/)
   assert.match(css, /font-size: 1em;\n {2}margin-top: 1\.25rem;/)
 })
+
+test('derives every corner radius from the one --radius token', () => {
+  const css = generate({
+    '[data-aui="card"]': { 'border-radius': 'var(--radius)' },
+    '[data-aui="button"]': { 'border-radius': 'calc(var(--radius) - 2px)' },
+    '[data-aui="markdown"] code': { 'border-radius': 'calc(var(--radius) - 4px)' },
+    '[data-aui="badge"]': { 'border-radius': '9999px' },
+    '[data-aui="card"] [data-aui="card"]': { 'border-radius': '0' },
+  })
+  const radii = [...css.matchAll(/border-radius: ([^;]+);/g)].map((m) => m[1])
+  assert.deepEqual(radii, ['var(--radius)', 'var(--radius)', 'var(--radius)', '9999px', '0'])
+})
