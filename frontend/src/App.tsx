@@ -39,23 +39,22 @@ export default function App() {
     show(next)
   }
 
+  const signOutOfApp = () => void signOut(auth)
+
   if (user === undefined) return null
   if (!user) return <LoginPage />
   return (
     <>
-      <div className="max-w-3xl mx-auto px-4 pt-3 flex justify-end">
-        <button
-          type="button"
-          onClick={() => void signOut(auth)}
-          className="text-sm text-muted-foreground rounded-box border border-border px-3 py-1"
-        >
-          Sign out
-        </button>
-      </div>
       {route.page === 'item' && (
-        <ItemPage key={route.id} id={route.id} feed={lastFeed} navigate={navigate} />
+        <ItemPage
+          key={route.id}
+          id={route.id}
+          feed={lastFeed}
+          navigate={navigate}
+          onSignOut={signOutOfApp}
+        />
       )}
-      {route.page === 'trash' && <TrashPage navigate={navigate} />}
+      {route.page === 'trash' && <TrashPage navigate={navigate} onSignOut={signOutOfApp} />}
       {route.page === 'feed' && (
         <FeedPage
           key={routePath(route)}
@@ -63,6 +62,7 @@ export default function App() {
           unread={route.unread}
           q={route.q}
           navigate={navigate}
+          onSignOut={signOutOfApp}
         />
       )}
     </>

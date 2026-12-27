@@ -1,4 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react'
+import { SignOutButton } from '../components/SignOutButton'
 import { api } from '../api'
 import { TypeBadge } from '../components/FeedCard'
 import { formatDate } from '../format'
@@ -49,7 +50,13 @@ function TrashRow({ item, onRestored }: { item: TrashItem; onRestored: () => voi
   )
 }
 
-export default function TrashPage({ navigate }: { navigate: (route: Route) => void }) {
+export default function TrashPage({
+  navigate,
+  onSignOut,
+}: {
+  navigate: (route: Route) => void
+  onSignOut: () => void
+}) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
@@ -80,9 +87,12 @@ export default function TrashPage({ navigate }: { navigate: (route: Route) => vo
 
   return (
     <main className="max-w-3xl mx-auto px-4 py-6">
-      <a href="/" onClick={back} className="text-sm text-muted-foreground no-underline">
-        ← Feed
-      </a>
+      <div className="flex items-center justify-between gap-2">
+        <a href="/" onClick={back} className="text-sm text-muted-foreground no-underline">
+          ← Feed
+        </a>
+        <SignOutButton onSignOut={onSignOut} />
+      </div>
       <h1 className="text-2xl font-bold mt-4 mb-2">Trash</h1>
       <p className="text-sm text-muted-foreground mt-0 mb-4">
         Items stay here until you restore them.

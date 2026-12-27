@@ -88,7 +88,7 @@ test('the type filter is built from saved types', async ({ page }) => {
   await saveItem(research, { dedupeKey: `research:filter-${RUN}`, title: `Research ${RUN}` })
   await saveItem(priceItem('filter', 10, 1000))
   await signIn(page)
-  const filter = page.getByRole('navigation', { name: 'Filter by type' })
+  const filter = page.getByRole('navigation', { name: 'Filters' })
   for (const t of ['All', 'news', 'research', 'price-watch']) {
     await expect(filter.getByRole('button', { name: t, exact: true })).toBeVisible()
   }

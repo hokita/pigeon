@@ -23,6 +23,7 @@ const item = (id: string, over: Partial<FeedItemSummary> = {}): FeedItemSummary 
 })
 
 const navigate = vi.fn()
+const onSignOut = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -34,12 +35,30 @@ beforeEach(() => {
 })
 
 describe('FeedPage', () => {
+  it('puts Sign out in the heading row', async () => {
+    listItems.mockResolvedValue({ items: [item('a')], nextCursor: null })
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
+    const row = screen.getByRole('heading', { level: 1 }).parentElement!
+    fireEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+    expect(onSignOut).toHaveBeenCalledTimes(1)
+    await cardLinks()
+  })
+
+  it('puts the Unread toggle in the filter row with the type chips', async () => {
+    listItems.mockResolvedValue({ items: [item('a')], nextCursor: null })
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
+    const filters = screen.getByRole('navigation', { name: 'Filters' })
+    expect(within(filters).getByRole('button', { name: 'All' })).toBeInTheDocument()
+    expect(within(filters).getByRole('button', { name: 'Unread' })).toBeInTheDocument()
+    await cardLinks()
+  })
+
   it('an unread item shows a dot and a bold title; a read one does not', async () => {
     listItems.mockResolvedValue({
       items: [item('i_a', { unread: true }), item('i_b')],
       nextCursor: null,
     })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     const [unread, read] = await cardLinks()
     expect(within(unread).getByTestId('unread-dot')).toBeInTheDocument()
     expect(unread).toHaveAccessibleName(/Unread:\s*Title i_a/)
@@ -53,16 +72,16 @@ describe('FeedPage', () => {
     listItems
       .mockResolvedValueOnce({ items: [item('i_a', { unread: true })], nextCursor: null })
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: null })
-    const { unmount } = render(<FeedPage navigate={navigate} />)
+    const { unmount } = render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByTestId('unread-dot')
     unmount()
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     expect(screen.queryByTestId('unread-dot')).toBeNull()
   })
 
   it('renders items newest first as given', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     const links = await cardLinks()
     expect(links.map((l) => l.textContent)).toEqual([
       expect.stringContaining('Title i_a'),
@@ -73,26 +92,26 @@ describe('FeedPage', () => {
   })
 
   it('clicking a card navigates', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click((await cardLinks())[0])
     expect(navigate).toHaveBeenCalledWith({ page: 'item', id: 'i_a' })
   })
 
   it('the filter shows one button per type from listTypes', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByRole('button', { name: 'price-watch' })
-    const names = within(screen.getByRole('navigation', { name: 'Filter by type' }))
+    const names = within(screen.getByRole('navigation', { name: 'Filters' }))
       .getAllByRole('button')
       .map((b) => b.textContent)
-    expect(names.slice(0, 3)).toEqual(['All', 'price-watch', 'news'])
+    expect(names.slice(0, 4)).toEqual(['Unread', 'All', 'price-watch', 'news'])
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('clicking price-watch calls listItems with that type and sets aria-pressed', async () => {
-    const { rerender } = render(<FeedPage navigate={navigate} />)
+    const { rerender } = render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'price-watch' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'price-watch' })
-    rerender(<FeedPage type="price-watch" navigate={navigate} />)
+    rerender(<FeedPage type="price-watch" navigate={navigate} onSignOut={onSignOut} />)
     await waitFor(() => expect(listItems).toHaveBeenLastCalledWith({ type: 'price-watch' }))
     expect(screen.getByRole('button', { name: 'price-watch' })).toHaveAttribute(
       'aria-pressed',
@@ -101,7 +120,7 @@ describe('FeedPage', () => {
   })
 
   it('a URL type missing from listTypes still filters', async () => {
-    render(<FeedPage type="reading-list" navigate={navigate} />)
+    render(<FeedPage type="reading-list" navigate={navigate} onSignOut={onSignOut} />)
     await waitFor(() => expect(listItems).toHaveBeenCalledWith({ type: 'reading-list' }))
     expect(await screen.findByRole('button', { name: 'reading-list' })).toHaveAttribute(
       'aria-pressed',
@@ -113,7 +132,7 @@ describe('FeedPage', () => {
     listItems
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: 'c2' })
       .mockResolvedValueOnce({ items: [item('i_b')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     await screen.findByText('Title i_b')
     expect(listItems).toHaveBeenLastCalledWith({ cursor: 'c2' })
@@ -131,20 +150,20 @@ describe('FeedPage', () => {
       ],
       nextCursor: null,
     })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText(/WH-2000 · .*32,800/)).toBeInTheDocument()
     expect(screen.getByText('−17.2%')).toBeInTheDocument()
   })
 
   it('items without products show no price', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     expect(screen.queryByText(/￥|¥/)).toBeNull()
   })
 
   it('empty state', async () => {
     listItems.mockResolvedValue({ items: [], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     expect(
       await screen.findByText('Nothing yet. Items Muse saves show up here.')
     ).toBeInTheDocument()
@@ -152,7 +171,7 @@ describe('FeedPage', () => {
 
   it('error state with retry', async () => {
     listItems.mockRejectedValueOnce(new Error('x'))
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText("Couldn't load the feed.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Title i_a')).toBeInTheDocument()
@@ -180,7 +199,7 @@ const types = (...names: string[]) =>
 
 describe('FeedPage Trash link', () => {
   it('opens the trash', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     const link = screen.getByRole('link', { name: 'Trash' })
     expect(link).toHaveAttribute('href', '/trash')
@@ -190,7 +209,7 @@ describe('FeedPage Trash link', () => {
 
   it('is there when the feed is empty or failed', async () => {
     listItems.mockRejectedValueOnce(new Error('x'))
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByRole('alert')
     expect(screen.getByRole('link', { name: 'Trash' })).toBeInTheDocument()
   })
@@ -200,43 +219,43 @@ describe('FeedPage unread filter', () => {
   const unreadButton = () => screen.findByRole('button', { name: 'Unread' })
 
   it('is off by default and loads everything', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     expect(await unreadButton()).toHaveAttribute('aria-pressed', 'false')
     expect(listItems).toHaveBeenCalledWith({})
   })
 
   it('turning it on navigates to the unread feed', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await unreadButton())
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', unread: true })
   })
 
   it('turning it on keeps the type', async () => {
-    render(<FeedPage type="news" navigate={navigate} />)
+    render(<FeedPage type="news" navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await unreadButton())
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news', unread: true })
   })
 
   it('when on, it is pressed and loads unread items only', async () => {
-    render(<FeedPage unread navigate={navigate} />)
+    render(<FeedPage unread navigate={navigate} onSignOut={onSignOut} />)
     expect(await unreadButton()).toHaveAttribute('aria-pressed', 'true')
     expect(listItems).toHaveBeenCalledWith({ unread: true })
   })
 
   it('turning it off keeps the type', async () => {
-    render(<FeedPage type="news" unread navigate={navigate} />)
+    render(<FeedPage type="news" unread navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await unreadButton())
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news' })
   })
 
   it('turning it off without a type goes to the whole feed', async () => {
-    render(<FeedPage unread navigate={navigate} />)
+    render(<FeedPage unread navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await unreadButton())
     expect(navigate).toHaveBeenCalledWith({ page: 'feed' })
   })
 
   it('type chips keep it on', async () => {
-    render(<FeedPage unread navigate={navigate} />)
+    render(<FeedPage unread navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'news' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news', unread: true })
     fireEvent.click(screen.getByRole('button', { name: 'All' }))
@@ -247,14 +266,14 @@ describe('FeedPage unread filter', () => {
     listItems
       .mockResolvedValueOnce({ items: [item('i_a', { unread: true })], nextCursor: 'c2' })
       .mockResolvedValueOnce({ items: [item('i_b', { unread: true })], nextCursor: null })
-    render(<FeedPage unread navigate={navigate} />)
+    render(<FeedPage unread navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     await screen.findByText('Title i_b')
     expect(listItems).toHaveBeenLastCalledWith({ unread: true, cursor: 'c2' })
   })
 
   it('a pull refetches with the type and unread', async () => {
-    render(<FeedPage type="news" unread navigate={navigate} />)
+    render(<FeedPage type="news" unread navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
     await waitFor(() => expect(listItems).toHaveBeenCalledTimes(2))
@@ -263,7 +282,7 @@ describe('FeedPage unread filter', () => {
 
   it('shows its own empty text', async () => {
     listItems.mockResolvedValue({ items: [], nextCursor: null })
-    render(<FeedPage unread navigate={navigate} />)
+    render(<FeedPage unread navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText('No unread items.')).toBeInTheDocument()
     expect(screen.queryByText('Nothing yet. Items Muse saves show up here.')).toBeNull()
   })
@@ -274,7 +293,7 @@ describe('FeedPage pull to refresh', () => {
     listItems
       .mockResolvedValueOnce({ items: [item('i_a'), item('i_b')], nextCursor: null })
       .mockResolvedValueOnce({ items: [item('i_b')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
     await waitFor(() => expect(screen.queryByText('Title i_a')).toBeNull())
@@ -285,7 +304,7 @@ describe('FeedPage pull to refresh', () => {
     listItems
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: null })
       .mockResolvedValueOnce({ items: [item('i_a', { unread: true })], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     expect(screen.queryByTestId('unread-dot')).toBeNull()
     pullDown(200)
@@ -298,7 +317,7 @@ describe('FeedPage pull to refresh', () => {
       .mockResolvedValueOnce({ items: [item('i_b')], nextCursor: 'c3' })
       .mockResolvedValueOnce({ items: [item('i_new'), item('i_a')], nextCursor: 'c9' })
       .mockResolvedValueOnce({ items: [], nextCursor: null })
-    render(<FeedPage type="news" navigate={navigate} />)
+    render(<FeedPage type="news" navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     await screen.findByText('Title i_b')
     pullDown(200)
@@ -314,7 +333,7 @@ describe('FeedPage pull to refresh', () => {
     listItems
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: null })
       .mockReturnValueOnce(d.promise)
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
     expect(screen.getByText('Title i_a')).toBeInTheDocument()
@@ -330,7 +349,7 @@ describe('FeedPage pull to refresh', () => {
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: null })
       .mockRejectedValueOnce(new Error('x'))
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't refresh the feed.")
@@ -343,7 +362,7 @@ describe('FeedPage pull to refresh', () => {
   it('a pull also refetches the type list so a new type chip appears', async () => {
     listTypes.mockReset()
     listTypes.mockResolvedValueOnce(types('news')).mockResolvedValueOnce(types('news', 'research'))
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByRole('button', { name: 'news' })
     expect(screen.queryByRole('button', { name: 'research' })).toBeNull()
     pullDown(200)
@@ -357,7 +376,7 @@ describe('FeedPage pull to refresh', () => {
     listItems
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: null })
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByRole('button', { name: 'news' })
     pullDown(200)
     await screen.findByText('Title i_new')
@@ -369,7 +388,7 @@ describe('FeedPage pull to refresh', () => {
 
   it('a pull after a failed first load shows the feed', async () => {
     listItems.mockRejectedValueOnce(new Error('x'))
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText("Couldn't load the feed.")
     pullDown(200)
     expect(await screen.findByText('Title i_a')).toBeInTheDocument()
@@ -381,7 +400,7 @@ describe('FeedPage pull to refresh', () => {
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: 'c2' })
       .mockReturnValueOnce(d.promise)
       .mockResolvedValueOnce({ items: [item('i_next')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     const more = await screen.findByRole('button', { name: 'Load more' })
     pullDown(200)
     expect(more).toBeDisabled()
@@ -405,7 +424,7 @@ describe('FeedPage pull to refresh', () => {
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: 'c2' })
       .mockReturnValueOnce(pending)
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     pullDown(200)
     await screen.findByText('Title i_new')
@@ -421,7 +440,7 @@ describe('FeedPage pull to refresh', () => {
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: 'c2' })
       .mockReturnValueOnce(d.promise)
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     pullDown(200)
     await screen.findByText('Title i_new')
@@ -440,7 +459,7 @@ describe('FeedPage pull during the first load or a Retry', () => {
     listItems
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     pullDown(200)
     await screen.findByText('Title i_new')
     first.reject(new Error('x'))
@@ -454,7 +473,7 @@ describe('FeedPage pull during the first load or a Retry', () => {
     listItems
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     pullDown(200)
     await screen.findByText('Title i_new')
     first.resolve({ items: [item('i_old')], nextCursor: null })
@@ -469,7 +488,7 @@ describe('FeedPage pull during the first load or a Retry', () => {
       .mockRejectedValueOnce(new Error('x'))
       .mockReturnValueOnce(retried.promise)
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
     pullDown(200)
     await screen.findByText('Title i_new')
@@ -482,7 +501,7 @@ describe('FeedPage pull during the first load or a Retry', () => {
   it('a failed pull during the first load shows the load error instead of loading forever', async () => {
     const first = deferred<Page>()
     listItems.mockReturnValueOnce(first.promise).mockRejectedValueOnce(new Error('x'))
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     pullDown(200)
     expect(await screen.findByText("Couldn't load the feed.")).toBeInTheDocument()
     first.resolve({ items: [item('i_old')], nextCursor: null })
@@ -497,7 +516,7 @@ describe('FeedPage pull during the first type list load', () => {
   it('a late first type-list success does not replace the refreshed chips', async () => {
     const first = deferred<Types>()
     listTypes.mockReturnValueOnce(first.promise).mockResolvedValueOnce(types('news', 'research'))
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
     await screen.findByRole('button', { name: 'research' })
@@ -510,7 +529,7 @@ describe('FeedPage pull during the first type list load', () => {
   it('a late first type-list failure does not clear the refreshed chips', async () => {
     const first = deferred<Types>()
     listTypes.mockReturnValueOnce(first.promise).mockResolvedValueOnce(types('news', 'research'))
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
     await screen.findByRole('button', { name: 'research' })
@@ -529,7 +548,7 @@ describe('FeedPage flags after a newer request succeeds', () => {
       .mockRejectedValueOnce(new Error('x'))
       .mockRejectedValueOnce(new Error('x'))
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText("Couldn't load the feed.")
     pullDown(200)
     await waitFor(() => expect(listItems).toHaveBeenCalledTimes(2))
@@ -545,7 +564,7 @@ describe('FeedPage flags after a newer request succeeds', () => {
       .mockRejectedValueOnce(new Error('x'))
       .mockRejectedValueOnce(new Error('x'))
       .mockResolvedValueOnce({ items: [item('i_b')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't refresh the feed.")
@@ -563,7 +582,7 @@ describe('FeedPage flags after a newer request succeeds', () => {
       .mockReturnValueOnce(older.promise)
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: 'c9' })
       .mockResolvedValueOnce({ items: [item('i_next')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     pullDown(200)
     await screen.findByText('Title i_new')
@@ -584,7 +603,7 @@ describe('FeedPage flags after a newer request succeeds', () => {
       .mockReturnValueOnce(older.promise)
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: 'c9' })
       .mockReturnValueOnce(newer.promise)
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     pullDown(200)
     await screen.findByText('Title i_new')
@@ -604,7 +623,7 @@ describe('FeedPage flags after a newer request succeeds', () => {
       .mockReturnValueOnce(older.promise)
       .mockRejectedValueOnce(new Error('x'))
       .mockResolvedValueOnce({ items: [item('i_b')], nextCursor: null })
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     pullDown(200)
     await screen.findByRole('alert')
@@ -624,20 +643,20 @@ describe('FeedPage search', () => {
   const marks = (el: HTMLElement) => [...el.querySelectorAll('mark')].map((m) => m.textContent)
 
   it('shows a search field between the heading row and the type filter', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     expect(box()).toHaveAttribute('placeholder', 'Search titles and text')
     expect(box()).toHaveAttribute('type', 'search')
     expect(box()).toHaveAttribute('enterkeyhint', 'search')
     expect(box()).toHaveClass('text-base')
-    const nav = screen.getByRole('navigation', { name: 'Filter by type' })
+    const nav = screen.getByRole('navigation', { name: 'Filters' })
     expect(box().compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const heading = screen.getByRole('heading', { level: 1 })
     expect(heading.compareDocumentPosition(box()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('submitting navigates with the query and keeps type and unread', async () => {
-    render(<FeedPage type="news" unread navigate={navigate} />)
+    render(<FeedPage type="news" unread navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     fireEvent.change(box(), { target: { value: '  Lumen ' } })
     expect(navigate).not.toHaveBeenCalled()
@@ -647,7 +666,7 @@ describe('FeedPage search', () => {
   })
 
   it('submitting more than 5 words asks for fewer instead of searching', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     submit('a b c d e f')
     expect(navigate).not.toHaveBeenCalled()
@@ -657,7 +676,7 @@ describe('FeedPage search', () => {
   })
 
   it('submitting an empty field drops the query', async () => {
-    render(<FeedPage type="news" q="x" navigate={navigate} />)
+    render(<FeedPage type="news" q="x" navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     submit('   ')
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news' })
@@ -668,7 +687,7 @@ describe('FeedPage search', () => {
       items: [item('i_a', { title: 'Lumen-7 and lumen' }), item('i_b', { summary: 'About Lumen' })],
       nextCursor: null,
     })
-    render(<FeedPage q="Lumen" navigate={navigate} />)
+    render(<FeedPage q="Lumen" navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText('2 items match “Lumen”')).toBeInTheDocument()
     expect(listItems).toHaveBeenCalledWith({ q: 'Lumen' })
     expect(box()).toHaveValue('Lumen')
@@ -682,7 +701,7 @@ describe('FeedPage search', () => {
       items: [item('i_a', { snippet: '…the zephyr wind…' })],
       nextCursor: null,
     })
-    render(<FeedPage q="zephyr" navigate={navigate} />)
+    render(<FeedPage q="zephyr" navigate={navigate} onSignOut={onSignOut} />)
     const [a] = await cardLinks()
     expect(within(a).getByTestId('snippet')).toHaveTextContent('…the zephyr wind…')
     expect(marks(within(a).getByTestId('snippet'))).toEqual(['zephyr'])
@@ -690,7 +709,9 @@ describe('FeedPage search', () => {
 
   it('names the filters in the count', async () => {
     listItems.mockResolvedValue({ items: [item('i_a', { type: 'price-watch' })], nextCursor: null })
-    render(<FeedPage q="値下げ" unread type="price-watch" navigate={navigate} />)
+    render(
+      <FeedPage q="値下げ" unread type="price-watch" navigate={navigate} onSignOut={onSignOut} />
+    )
     expect(
       await screen.findByText('1 unread price-watch item matches “値下げ”')
     ).toBeInTheDocument()
@@ -700,14 +721,14 @@ describe('FeedPage search', () => {
     listItems
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: 'c1' })
       .mockResolvedValueOnce({ items: [item('i_b')], nextCursor: null })
-    render(<FeedPage q="x" navigate={navigate} />)
+    render(<FeedPage q="x" navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Search older items' }))
     expect(await screen.findByText('Title i_b')).toBeInTheDocument()
     expect(listItems).toHaveBeenLastCalledWith({ q: 'x', cursor: 'c1' })
   })
 
   it('chips and the Unread toggle keep the query', async () => {
-    render(<FeedPage q="x" navigate={navigate} />)
+    render(<FeedPage q="x" navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     fireEvent.click(await screen.findByRole('button', { name: 'news' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news', q: 'x' })
@@ -716,21 +737,21 @@ describe('FeedPage search', () => {
   })
 
   it('the clear button keeps type and unread', async () => {
-    render(<FeedPage type="news" unread q="x" navigate={navigate} />)
+    render(<FeedPage type="news" unread q="x" navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news', unread: true })
   })
 
   it('has no clear button without a query', async () => {
-    render(<FeedPage navigate={navigate} />)
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull()
   })
 
   it('no results with a filter offers to search all items', async () => {
     listItems.mockResolvedValue({ items: [], nextCursor: null })
-    render(<FeedPage q="ラーメン" unread navigate={navigate} />)
+    render(<FeedPage q="ラーメン" unread navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText('No unread items match “ラーメン”.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Search all items' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', q: 'ラーメン' })
@@ -739,7 +760,7 @@ describe('FeedPage search', () => {
 
   it('no results without filters offers only to clear', async () => {
     listItems.mockResolvedValue({ items: [], nextCursor: null })
-    render(<FeedPage q="ラーメン" navigate={navigate} />)
+    render(<FeedPage q="ラーメン" navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText('No items match “ラーメン”.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Search all items' })).toBeNull()
     expect(screen.queryByText('Nothing yet. Items Muse saves show up here.')).toBeNull()
@@ -747,7 +768,7 @@ describe('FeedPage search', () => {
 
   it('an empty page with a cursor offers to search older items', async () => {
     listItems.mockResolvedValue({ items: [], nextCursor: 'c1', scanned: 500 })
-    render(<FeedPage q="x" navigate={navigate} />)
+    render(<FeedPage q="x" navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText('No matches in the newest items.')).toBeInTheDocument()
     expect(screen.queryByText(/No items match/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Search older items' })).toBeInTheDocument()
@@ -755,14 +776,14 @@ describe('FeedPage search', () => {
 
   it('a failed search says so and retries', async () => {
     listItems.mockRejectedValueOnce(new Error('x'))
-    render(<FeedPage q="x" navigate={navigate} />)
+    render(<FeedPage q="x" navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText("Couldn't search.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Title i_a')).toBeInTheDocument()
   })
 
   it('pull to refresh re-runs the search from the top', async () => {
-    render(<FeedPage q="x" navigate={navigate} />)
+    render(<FeedPage q="x" navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
     await waitFor(() => expect(listItems).toHaveBeenCalledTimes(2))

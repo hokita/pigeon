@@ -14,6 +14,7 @@ import { pullDown } from '../testing/pull'
 
 const ID = 'i_0123456789abcdef0123'
 const navigate = vi.fn()
+const onSignOut = vi.fn()
 
 function response(over: Partial<ItemResponse['item']> = {}): ItemResponse {
   return {
@@ -51,9 +52,18 @@ beforeEach(() => {
 })
 
 describe('ItemPage', () => {
+  it('puts Sign out in the row with the link back to the feed', async () => {
+    getItem.mockResolvedValue(response())
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
+    const row = screen.getByRole('link', { name: '← Feed' }).parentElement!
+    fireEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+    expect(onSignOut).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Tree header')).toBeInTheDocument()
+  })
+
   it('renders the item via ItemRenderer', async () => {
     getItem.mockResolvedValue(response())
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText('Tree header')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Heat pumps' })).toBeInTheDocument()
     await waitFor(() => expect(document.title).toBe('Heat pumps · pigeon'))
@@ -62,7 +72,7 @@ describe('ItemPage', () => {
 
   it('frame shows Written by Muse, the type and the date', async () => {
     getItem.mockResolvedValue(response())
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     const meta = await screen.findByTestId('item-meta')
     expect(meta).toHaveTextContent('Written by Muse')
     expect(meta).toHaveTextContent('research')
@@ -71,13 +81,13 @@ describe('ItemPage', () => {
 
   it('date falls back to createdAt without publishedAt', async () => {
     getItem.mockResolvedValue(response({ publishedAt: null }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByTestId('item-meta')).toHaveTextContent('2026/11/15 09:00')
   })
 
   it('Sources footer lists every source with title, publisher and rel noopener', async () => {
     getItem.mockResolvedValue(response())
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     const footer = await screen.findByRole('contentinfo')
     expect(within(footer).getByRole('heading', { name: 'Sources' })).toBeInTheDocument()
     const links = within(footer).getAllByRole('link')
@@ -91,7 +101,7 @@ describe('ItemPage', () => {
     const r = response()
     r.item.content.sources = [{ title: 'Bad', url: 'javascript:alert(1)' }]
     getItem.mockResolvedValue(r)
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     const footer = await screen.findByRole('contentinfo')
     expect(within(footer).queryByRole('link')).toBeNull()
     expect(footer).toHaveTextContent('Bad')
@@ -101,7 +111,7 @@ describe('ItemPage', () => {
     const r = response()
     r.item.content.sources = []
     getItem.mockResolvedValue(r)
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByTestId('item-meta')).toHaveTextContent('Written by Muse')
     expect(screen.getByText('Tree header')).toBeInTheDocument()
     expect(screen.queryByRole('contentinfo')).toBeNull()
@@ -112,7 +122,7 @@ describe('ItemPage', () => {
     const r = response()
     r.item.content.sources = [{ title: 'Owner conversation', publisher: 'Chat' }]
     getItem.mockResolvedValue(r)
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     const footer = await screen.findByRole('contentinfo')
     expect(within(footer).queryByRole('link')).toBeNull()
     expect(footer).toHaveTextContent('Owner conversation')
@@ -121,7 +131,7 @@ describe('ItemPage', () => {
 
   it('frame and Sources show when ui is null', async () => {
     getItem.mockResolvedValue(response({ ui: null, uiStatus: 'invalid' }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByTestId('item-meta')).toHaveTextContent('Written by Muse')
     expect(within(screen.getByRole('contentinfo')).getAllByRole('link')).toHaveLength(2)
     expect(screen.getByText('Saved write-up')).toBeInTheDocument()
@@ -129,7 +139,7 @@ describe('ItemPage', () => {
 
   it('a tree without Citations still shows sources', async () => {
     getItem.mockResolvedValue(response())
-    const { container } = render(<ItemPage id={ID} navigate={navigate} />)
+    const { container } = render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Tree header')
     expect(container.querySelector('[data-aui="citation"]')).toBeNull()
     expect(within(screen.getByRole('contentinfo')).getAllByRole('link')).toHaveLength(2)
@@ -137,13 +147,13 @@ describe('ItemPage', () => {
 
   it('404 message', async () => {
     getItem.mockResolvedValue(null)
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText("This item doesn't exist.")).toBeInTheDocument()
   })
 
   it('error with retry', async () => {
     getItem.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(response())
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     expect(await screen.findByText("Couldn't load this item.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Tree header')).toBeInTheDocument()
@@ -151,7 +161,7 @@ describe('ItemPage', () => {
 
   it('back link navigates to the feed', async () => {
     getItem.mockResolvedValue(response())
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('link', { name: '← Feed' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed' })
   })
@@ -159,7 +169,7 @@ describe('ItemPage', () => {
   it('back link returns to the filtered feed it came from', async () => {
     getItem.mockResolvedValue(response())
     const feed = { page: 'feed', type: 'news', unread: true } as const
-    render(<ItemPage id={ID} feed={feed} navigate={navigate} />)
+    render(<ItemPage id={ID} feed={feed} navigate={navigate} onSignOut={onSignOut} />)
     const back = await screen.findByRole('link', { name: '← Feed' })
     expect(back).toHaveAttribute('href', '/?type=news&unread=1')
     fireEvent.click(back)
@@ -188,7 +198,7 @@ describe('ItemPage pull to refresh', () => {
     getItem
       .mockResolvedValueOnce(response())
       .mockResolvedValueOnce(response({ title: 'Heat pumps v2' }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Tree header')
     pullDown(200)
     expect(
@@ -201,7 +211,7 @@ describe('ItemPage pull to refresh', () => {
   it('keeps the item on screen while refreshing', async () => {
     const d = deferred<ItemResponse | null>()
     getItem.mockResolvedValueOnce(response()).mockReturnValueOnce(d.promise)
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Tree header')
     pullDown(200)
     expect(screen.getByRole('heading', { level: 1, name: 'Heat pumps' })).toBeInTheDocument()
@@ -216,7 +226,7 @@ describe('ItemPage pull to refresh', () => {
       .mockResolvedValueOnce(response())
       .mockRejectedValueOnce(new Error('x'))
       .mockResolvedValueOnce(response({ title: 'Heat pumps v2' }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Tree header')
     pullDown(200)
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't refresh this item.")
@@ -228,7 +238,7 @@ describe('ItemPage pull to refresh', () => {
 
   it('a refresh that finds the item deleted shows the missing message', async () => {
     getItem.mockResolvedValueOnce(response()).mockResolvedValueOnce(null)
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Tree header')
     pullDown(200)
     expect(await screen.findByText("This item doesn't exist.")).toBeInTheDocument()
@@ -242,7 +252,7 @@ describe('ItemPage pull during the first load or a Retry', () => {
     getItem
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce(response({ title: 'Heat pumps v2' }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     pullDown(200)
     await screen.findByRole('heading', { level: 1, name: 'Heat pumps v2' })
     first.reject(new Error('x'))
@@ -256,7 +266,7 @@ describe('ItemPage pull during the first load or a Retry', () => {
     getItem
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce(response({ title: 'Heat pumps v2' }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     pullDown(200)
     await screen.findByRole('heading', { level: 1, name: 'Heat pumps v2' })
     first.resolve(response())
@@ -270,7 +280,7 @@ describe('ItemPage pull during the first load or a Retry', () => {
       .mockRejectedValueOnce(new Error('x'))
       .mockReturnValueOnce(retried.promise)
       .mockResolvedValueOnce(response({ title: 'Heat pumps v2' }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
     pullDown(200)
     await screen.findByRole('heading', { level: 1, name: 'Heat pumps v2' })
@@ -283,7 +293,7 @@ describe('ItemPage pull during the first load or a Retry', () => {
   it('a failed pull during the first load shows the load error instead of loading forever', async () => {
     const first = deferred<ItemResponse | null>()
     getItem.mockReturnValueOnce(first.promise).mockRejectedValueOnce(new Error('x'))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     pullDown(200)
     expect(await screen.findByText("Couldn't load this item.")).toBeInTheDocument()
     first.resolve(response())
@@ -298,7 +308,7 @@ describe('ItemPage flags after a newer request succeeds', () => {
       .mockRejectedValueOnce(new Error('x'))
       .mockRejectedValueOnce(new Error('x'))
       .mockResolvedValueOnce(response())
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText("Couldn't load this item.")
     pullDown(200)
     await waitFor(() => expect(getItem).toHaveBeenCalledTimes(2))
@@ -314,7 +324,7 @@ describe('ItemPage flags after a newer request succeeds', () => {
       .mockReturnValueOnce(first.promise)
       .mockRejectedValueOnce(new Error('x'))
       .mockResolvedValueOnce(response())
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     pullDown(200)
     await screen.findByText("Couldn't load this item.")
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
@@ -326,25 +336,25 @@ describe('ItemPage flags after a newer request succeeds', () => {
 describe('ItemPage marks the item read', () => {
   it('posts the mark once an unread item has loaded', async () => {
     getItem.mockResolvedValue(response({ unread: true }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByRole('heading', { level: 1, name: 'Heat pumps' })
     await waitFor(() => expect(markRead).toHaveBeenCalledWith(ID))
   })
 
   it('does not post for an item that is already read', async () => {
     getItem.mockResolvedValue(response())
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByRole('heading', { level: 1, name: 'Heat pumps' })
     expect(markRead).not.toHaveBeenCalled()
   })
 
   it('does not post for a missing item or a failed load', async () => {
     getItem.mockResolvedValueOnce(null)
-    const { unmount } = render(<ItemPage id={ID} navigate={navigate} />)
+    const { unmount } = render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText("This item doesn't exist.")
     unmount()
     getItem.mockRejectedValueOnce(new Error('x'))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText("Couldn't load this item.")
     expect(markRead).not.toHaveBeenCalled()
   })
@@ -352,7 +362,7 @@ describe('ItemPage marks the item read', () => {
   it('a failed mark leaves the page as it is', async () => {
     markRead.mockRejectedValue(new Error('offline'))
     getItem.mockResolvedValue(response({ unread: true }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await waitFor(() => expect(markRead).toHaveBeenCalled())
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Heat pumps')
     expect(screen.queryByRole('alert')).toBeNull()
@@ -362,7 +372,7 @@ describe('ItemPage marks the item read', () => {
     getItem
       .mockResolvedValueOnce(response({ unread: true }))
       .mockResolvedValueOnce(response({ unread: true, title: 'Heat pumps v2' }))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await waitFor(() => expect(markRead).toHaveBeenCalledTimes(1))
     pullDown(200)
     await screen.findByRole('heading', { level: 1, name: 'Heat pumps v2' })
@@ -374,7 +384,7 @@ describe('ItemPage delete', () => {
   it('asks before deleting and goes to the feed after', async () => {
     getItem.mockResolvedValue(response())
     deleteItem.mockResolvedValue(undefined)
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     expect(deleteItem).not.toHaveBeenCalled()
     const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
@@ -388,7 +398,7 @@ describe('ItemPage delete', () => {
     getItem.mockResolvedValue(response())
     deleteItem.mockResolvedValue(undefined)
     const feed = { page: 'feed', unread: true } as const
-    render(<ItemPage id={ID} feed={feed} navigate={navigate} />)
+    render(<ItemPage id={ID} feed={feed} navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
     fireEvent.click(within(confirm).getByRole('button', { name: 'Move to Trash' }))
@@ -397,7 +407,7 @@ describe('ItemPage delete', () => {
 
   it('Cancel keeps the item', async () => {
     getItem.mockResolvedValue(response())
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('group', { name: 'Move to Trash?' })).toBeNull()
@@ -409,7 +419,7 @@ describe('ItemPage delete', () => {
   it('buttons are disabled while the delete is in flight', async () => {
     getItem.mockResolvedValue(response())
     deleteItem.mockReturnValue(new Promise(() => undefined))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }))
     expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeDisabled()
@@ -419,7 +429,7 @@ describe('ItemPage delete', () => {
   it('a failed delete stays on the page with an error', async () => {
     getItem.mockResolvedValue(response())
     deleteItem.mockRejectedValue(new Error('500'))
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't move this item to Trash.")
@@ -429,7 +439,7 @@ describe('ItemPage delete', () => {
 
   it('a missing item has no Delete button', async () => {
     getItem.mockResolvedValue(null)
-    render(<ItemPage id={ID} navigate={navigate} />)
+    render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText("This item doesn't exist.")
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   })

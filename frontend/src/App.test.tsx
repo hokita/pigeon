@@ -19,13 +19,16 @@ vi.mock('./pages/FeedPage', () => ({
     unread,
     q,
     navigate,
+    onSignOut,
   }: {
     type?: string
     unread?: boolean
     q?: string
     navigate: (r: Route) => void
+    onSignOut: () => void
   }) => (
     <div>
+      <button onClick={onSignOut}>Sign out</button>
       feed page {type ?? 'all'}
       {unread && ' unread'}
       {q && ` q=${q}`}
@@ -34,15 +37,33 @@ vi.mock('./pages/FeedPage', () => ({
   ),
 }))
 vi.mock('./pages/ItemPage', () => ({
-  default: ({ id, feed, navigate }: { id: string; feed: Route; navigate: (r: Route) => void }) => (
+  default: ({
+    id,
+    feed,
+    navigate,
+    onSignOut,
+  }: {
+    id: string
+    feed: Route
+    navigate: (r: Route) => void
+    onSignOut: () => void
+  }) => (
     <div>
+      <button onClick={onSignOut}>Sign out</button>
       item page {id}
       <button onClick={() => navigate(feed)}>back</button>
     </div>
   ),
 }))
 
-vi.mock('./pages/TrashPage', () => ({ default: () => <div>trash page</div> }))
+vi.mock('./pages/TrashPage', () => ({
+  default: ({ onSignOut }: { onSignOut: () => void }) => (
+    <div>
+      <button onClick={onSignOut}>Sign out</button>
+      trash page
+    </div>
+  ),
+}))
 
 import App from './App'
 
@@ -148,12 +169,17 @@ describe('App', () => {
     expect(screen.getByText('trash page')).toBeInTheDocument()
   })
 
-  it('signed in, a Sign out button signs out', () => {
-    signedIn()
-    render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-    expect(mockSignOut).toHaveBeenCalledTimes(1)
-  })
+  it.each(['/', '/items/i_0123456789abcdef0123', '/trash'])(
+    'signed in, the page at %s gets the one Sign out button, which signs out',
+    (path) => {
+      window.history.replaceState(null, '', path)
+      mockSignOut.mockClear()
+      signedIn()
+      render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+      expect(mockSignOut).toHaveBeenCalledTimes(1)
+    }
+  )
 
   it('signed out, there is no Sign out button', () => {
     mockOnAuthStateChanged.mockImplementation((_auth, callback) => {
