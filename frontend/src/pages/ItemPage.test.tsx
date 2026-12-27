@@ -75,7 +75,7 @@ describe('ItemPage', () => {
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     const meta = await screen.findByTestId('item-meta')
     expect(meta).toHaveTextContent('Written by Muse')
-    expect(meta).toHaveTextContent('research')
+    expect(meta).toHaveTextContent('Research')
     expect(meta).toHaveTextContent('2026/11/14 12:00')
   })
 

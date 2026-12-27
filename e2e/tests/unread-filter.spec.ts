@@ -32,7 +32,7 @@ test('the Unread toggle lists only unread items and keeps the type', async ({ pa
   await expect(card(page, viaLink)).toBeVisible()
   await expect(card(page, read)).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'news', exact: true }).click()
+  await page.getByRole('button', { name: 'News', exact: true }).click()
   await expect(page).toHaveURL(/type=news/)
   await expect(page).toHaveURL(/unread=1/)
   await expect(card(page, viaBack)).toBeVisible()

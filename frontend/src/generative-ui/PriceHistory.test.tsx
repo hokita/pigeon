@@ -33,8 +33,7 @@ describe('PriceHistory', () => {
     const { container } = show({ $type: 'PriceHistory', product: 'sku:wh' })
     expect(container.querySelector('svg[data-aui="chart"]')).not.toBeNull()
     const caption = container.querySelector('figcaption')!.textContent!
-    expect(caption).toContain('WH-2000 · 3 observations')
-    expect(caption).toContain("Recorded by pigeon from Muse's observations.")
+    expect(caption).toBe('WH-2000 · 3 price checks recorded by pigeon')
   })
 
   it('labels the y-axis from the observed price range so a drop is visible', () => {
@@ -52,7 +51,7 @@ describe('PriceHistory', () => {
   it('uses the title prop in the caption', () => {
     const { container } = show({ $type: 'PriceHistory', product: 'sku:wh', title: 'Headphones' })
     expect(container.querySelector('figcaption')!.textContent).toContain(
-      'Headphones · 3 observations'
+      'Headphones · 3 price checks'
     )
   })
 
@@ -67,10 +66,10 @@ describe('PriceHistory', () => {
     expect(byUrl.container.querySelector('figure')).not.toBeNull()
   })
 
-  it('PriceHistory with one point shows First observation', () => {
+  it('PriceHistory with one point shows First price check', () => {
     const { container } = show({ $type: 'PriceHistory', product: 'sku:wh' }, points.slice(0, 1))
     expect(container.querySelector('svg[data-aui="chart"]')).toBeNull()
-    expect(container.textContent).toContain('First observation')
+    expect(container.textContent).toContain('First price check')
     expect(container.textContent).toContain('39,600')
   })
 

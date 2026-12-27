@@ -21,3 +21,8 @@ export const formatPrice = (amount: number) => yen.format(amount)
 export const formatDate = (iso: string) => dateTime.format(new Date(iso))
 
 export const shortDate = (iso: string) => monthDay.format(new Date(iso))
+
+export const typeLabel = (type: string) => {
+  const words = type.replace(/[-_]+/g, ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
