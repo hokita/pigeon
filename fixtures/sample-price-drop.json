@@ -44,11 +44,6 @@
       "gap": 4,
       "children": [
         {
-          "_type": "Header",
-          "text": "WH-2000 down to ¥32,800",
-          "size": "xl"
-        },
-        {
           "_type": "Row",
           "gap": 4,
           "align": "center",
@@ -75,11 +70,6 @@
                   "delta": "-17.2%",
                   "trend": "down",
                   "upIsGood": false
-                },
-                {
-                  "_type": "Badge",
-                  "value": "Price drop",
-                  "variant": "success"
                 }
               ]
             }
@@ -125,18 +115,6 @@
         {
           "_type": "Markdown",
           "value": "The WH-2000 is at its lowest price seen so far. The EAR-7 hasn't moved."
-        },
-        {
-          "_type": "Citation",
-          "title": "WH-2000 Wireless Headphones",
-          "url": "https://www.shop.example.com/p/wh-2000",
-          "source": "Shop Example"
-        },
-        {
-          "_type": "Citation",
-          "title": "EAR-7 Earbuds",
-          "url": "https://shop.example.net/item/ear-7",
-          "source": "Example Net Store"
         }
       ]
     }

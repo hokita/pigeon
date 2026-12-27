@@ -188,6 +188,7 @@ export function uiGuideText(existingTypes: string[]): string {
     "- Don't start the layout with a Header that repeats the title; the page already shows it.",
     '- Don\'t add inline source lines like "（出典：…）"; pigeon lists content.sources on the page.',
     "- Don't repeat a tab's name as a heading inside it.",
+    "- Don't add a Badge that restates a Fact's delta or the title.",
     '',
     '## Limits',
     `- At most ${UI_LIMITS.maxNodes} nodes, ${UI_LIMITS.maxDepth} levels deep, ${UI_LIMITS.maxImages} images and ${UI_LIMITS.maxBytes} bytes of JSON.`,
