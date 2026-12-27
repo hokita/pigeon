@@ -76,7 +76,7 @@ test('search finds items by write-up text and by Japanese title, with filters', 
 
 test('the search box shows a focus outline when reached by keyboard', async ({ page }) => {
   await signIn(page)
-  await page.getByRole('button', { name: 'Unread' }).focus()
+  await page.getByRole('button', { name: 'Sign out' }).focus()
   await page.keyboard.press('Tab')
   await expect(searchBox(page)).toBeFocused()
   const outline = await searchBox(page).evaluate((el) => {

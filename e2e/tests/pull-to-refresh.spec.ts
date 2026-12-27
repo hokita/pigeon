@@ -73,7 +73,7 @@ test('a horizontal swipe on the filter row does not refresh', async ({ page }) =
   page.on('request', (r) => {
     if (isFeedFetch(r)) fetches++
   })
-  const box = await page.getByRole('navigation', { name: 'Filter by type' }).boundingBox()
+  const box = await page.getByRole('navigation', { name: 'Filters' }).boundingBox()
   if (!box) throw new Error('filter row is not visible')
   const y = box.y + box.height / 2
   await swipe(page, { x: box.x + box.width - 20, y }, { x: box.x + 20, y })

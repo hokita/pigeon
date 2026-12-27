@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { SignOutButton } from '../components/SignOutButton'
 import { api } from '../api'
 import ItemRenderer from '../components/ItemRenderer'
 import { TypeBadge } from '../components/FeedCard'
@@ -112,10 +113,12 @@ export default function ItemPage({
   id,
   feed = { page: 'feed' },
   navigate,
+  onSignOut,
 }: {
   id: string
   feed?: FeedRoute
   navigate: (route: Route) => void
+  onSignOut: () => void
 }) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -168,13 +171,16 @@ export default function ItemPage({
   return (
     <main className="max-w-3xl mx-auto px-4 py-6">
       <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
-      <a
-        href={routePath(feed)}
-        onClick={back}
-        className="text-sm text-muted-foreground no-underline"
-      >
-        ← Feed
-      </a>
+      <div className="flex items-center justify-between gap-2">
+        <a
+          href={routePath(feed)}
+          onClick={back}
+          className="text-sm text-muted-foreground no-underline"
+        >
+          ← Feed
+        </a>
+        <SignOutButton onSignOut={onSignOut} />
+      </div>
       {state.status === 'ready' && refreshFailed && (
         <div role="alert" className="mt-4">
           <p>Couldn&apos;t refresh this item.</p>

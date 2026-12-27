@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { SignOutButton } from '../components/SignOutButton'
 import { api } from '../api'
 import { FeedCard } from '../components/FeedCard'
 import { PullIndicator } from '../pullToRefresh/PullIndicator'
@@ -42,11 +43,13 @@ export default function FeedPage({
   unread,
   q,
   navigate,
+  onSignOut,
 }: {
   type?: string
   unread?: boolean
   q?: string
   navigate: (route: Route) => void
+  onSignOut: () => void
 }) {
   const [draft, setDraft] = useState(q ?? '')
   const [tooManyWords, setTooManyWords] = useState(false)
@@ -167,14 +170,7 @@ export default function FeedPage({
       <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
       <div className="flex items-center justify-between gap-2 mb-3">
         <h1 className="text-2xl font-bold m-0">pigeon</h1>
-        <button
-          type="button"
-          aria-pressed={unread === true}
-          onClick={() => navigate(feedRoute(type, !unread, q))}
-          className={CHIP_CLASS}
-        >
-          Unread
-        </button>
+        <SignOutButton onSignOut={onSignOut} />
       </div>
       <form role="search" onSubmit={search} className="relative mb-3">
         <svg
@@ -218,7 +214,15 @@ export default function FeedPage({
           Use at most {MAX_QUERY_TERMS} words.
         </p>
       )}
-      <nav aria-label="Filter by type" className="flex gap-2 overflow-x-auto pb-2 mb-3">
+      <nav aria-label="Filters" className="flex gap-2 overflow-x-auto pb-2 mb-3">
+        <button
+          type="button"
+          aria-pressed={unread === true}
+          onClick={() => navigate(feedRoute(type, !unread, q))}
+          className={`mr-2 ${CHIP_CLASS}`}
+        >
+          Unread
+        </button>
         {chip('All', undefined)}
         {filters.map((t) => chip(t, t))}
       </nav>
