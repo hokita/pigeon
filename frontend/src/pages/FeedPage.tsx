@@ -3,7 +3,7 @@ import { typeLabel } from '../format'
 import { Search, X } from 'lucide-react'
 import { TopBar } from '../components/TopBar'
 import { api } from '../api'
-import { FeedCard } from '../components/FeedCard'
+import { FeedRow } from '../components/FeedRow'
 import { PullIndicator } from '../pullToRefresh/PullIndicator'
 import { usePullToRefresh } from '../pullToRefresh/usePullToRefresh'
 import { MAX_QUERY_LENGTH, type FeedRoute, type Route } from '../router'
@@ -278,9 +278,9 @@ export default function FeedPage({
           </p>
         )}
         {state.status === 'ready' && state.items.length > 0 && (
-          <ul className="list-none p-0 m-0 flex flex-col gap-3">
+          <ul className="list-none p-0 m-0 -mx-4 border-t border-border">
             {state.items.map((item) => (
-              <FeedCard key={item.id} item={item} q={q} navigate={navigate} />
+              <FeedRow key={item.id} item={item} q={q} navigate={navigate} />
             ))}
           </ul>
         )}
