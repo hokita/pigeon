@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { GUIDE_EXAMPLES, uiGuideText } from './guide.js'
 import { validateUiTree } from '../ui/validate.js'
+import { loadFixture } from '../testing/fixtures.js'
 
 type Node = { _type: string; children?: unknown; [key: string]: unknown }
 
@@ -70,6 +71,7 @@ describe('get_ui_guide examples', () => {
     expect(guide).toContain("Don't start the layout with a Header that repeats the title")
     expect(guide).toContain('（出典：…）')
     expect(guide).toContain("Don't repeat a tab's name as a heading inside it")
+    expect(guide).toContain("- Don't add a Badge that restates a Fact's delta or the title.")
     expect(guide).toContain('Always send ui.')
     expect(guide).toContain(
       'Only delete an item with delete_feed_item when the owner asks you to; it goes to the Trash, where the owner can restore it.'
@@ -100,5 +102,21 @@ describe('get_ui_guide examples', () => {
     const guide = uiGuideText([])
     expect(guide).toContain('your own findings and summaries can have none')
     expect(guide).not.toContain('your own notes')
+  })
+})
+
+describe('the sample price-drop item follows the guide', () => {
+  const root = rootOf(loadFixture('sample-price-drop').ui)
+
+  it('does not open with a Header', () => {
+    expect(childrenOf(root)[0]._type).not.toBe('Header')
+  })
+
+  it('has no Citation nodes, since the page lists content.sources', () => {
+    expect(nodes(root).filter((n) => n._type === 'Citation')).toEqual([])
+  })
+
+  it('has no Badge restating the price delta', () => {
+    expect(nodes(root).filter((n) => n._type === 'Badge')).toEqual([])
   })
 })

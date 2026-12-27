@@ -1,8 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { contentHash, defaultDedupeKey, parseFeedItemInput } from './input.js'
-import { loadFixture } from '../testing/fixtures.js'
+import { loadFixture, type Fixture } from '../testing/fixtures.js'
 
 const now = new Date('2026-11-15T03:00:00Z')
+
+function priceHistoryIndex(raw: Fixture, title: string) {
+  const at = raw.ui.root.children.findIndex((c) => c._type === 'PriceHistory' && c.title === title)
+  expect(at).toBeGreaterThanOrEqual(0)
+  return at
+}
 
 function parsed(raw: unknown) {
   const res = parseFeedItemInput(raw, now)
@@ -76,17 +82,21 @@ describe('parseFeedItemInput', () => {
 
   it('PriceHistory must name a product of this item', () => {
     const raw = loadFixture('sample-price-drop')
-    raw.ui.root.children[2].product = 'sku:other'
+    const at = priceHistoryIndex(raw, 'WH-2000')
+    raw.ui.root.children[at].product = 'sku:other'
     const res = parsed(raw)
     expect(res.ui).toEqual({
       status: 'invalid',
-      issues: [{ path: 'root.children[2]', message: 'PriceHistory product not found in products' }],
+      issues: [
+        { path: `root.children[${at}]`, message: 'PriceHistory product not found in products' },
+      ],
     })
   })
 
   it('PriceHistory may name a tracking-param variant of a product url', () => {
     const raw = loadFixture('sample-price-drop')
-    raw.ui.root.children[3].product = 'https://shop.example.net/item/ear-7?utm_campaign=x'
+    raw.ui.root.children[priceHistoryIndex(raw, 'EAR-7')].product =
+      'https://shop.example.net/item/ear-7?utm_campaign=x'
     expect(parsed(raw).ui.status).toBe('valid')
   })
 
