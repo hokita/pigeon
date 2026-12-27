@@ -4,12 +4,13 @@ import {
   renderGenerativeUI,
   type GenerativeUILibrary,
 } from '@assistant-ui/generative-ui/react'
+import { PriceChart } from './PriceChart'
 import { PriceHistoryContext } from './priceHistoryContext'
 import { resolveProduct } from './canonicalUrl'
 import { formatPrice, shortDate } from '../format'
 
 const lib = official as GenerativeUILibrary
-const chartOnly: GenerativeUILibrary = { Chart: lib.Chart, Fact: lib.Fact }
+const factOnly: GenerativeUILibrary = { Fact: lib.Fact }
 
 export function PriceHistory({ product, title }: { product: string; title?: string }) {
   const { products, priceHistories } = use(PriceHistoryContext)
@@ -24,20 +25,14 @@ export function PriceHistory({ product, title }: { product: string; title?: stri
         label: 'First observation',
         value: `${formatPrice(points[0].price)} on ${shortDate(points[0].observedAt)}`,
       },
-      chartOnly
+      factOnly
     )
   }
   return (
     <figure className="m-0">
-      {renderGenerativeUI(
-        {
-          $type: 'Chart',
-          variant: 'line',
-          showAxis: true,
-          data: points.map((p) => ({ label: shortDate(p.observedAt), value: p.price })),
-        },
-        chartOnly
-      )}
+      <PriceChart
+        points={points.map((p) => ({ label: shortDate(p.observedAt), price: p.price }))}
+      />
       <figcaption className="text-sm text-muted-foreground mt-1">
         {name} · {points.length} observations. Recorded by pigeon from Muse&apos;s observations.
       </figcaption>
