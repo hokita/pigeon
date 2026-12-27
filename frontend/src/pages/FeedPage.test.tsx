@@ -55,7 +55,7 @@ describe('FeedPage', () => {
     await cardLinks()
   })
 
-  it('an unread item shows a dot and a bold title; a read one does not', async () => {
+  it('an unread row shows a dot and says Unread to screen readers; a read row does not', async () => {
     listItems.mockResolvedValue({
       items: [item('i_a', { unread: true }), item('i_b')],
       nextCursor: null,
@@ -64,10 +64,36 @@ describe('FeedPage', () => {
     const [unread, read] = await cardLinks()
     expect(within(unread).getByTestId('unread-dot')).toBeInTheDocument()
     expect(unread).toHaveAccessibleName(/Unread:\s*Title i_a/)
-    expect(within(unread).getByRole('heading')).toHaveClass('font-bold')
     expect(within(read).queryByTestId('unread-dot')).toBeNull()
     expect(read).not.toHaveAccessibleName(/Unread/)
-    expect(within(read).getByRole('heading')).toHaveClass('font-normal')
+  })
+
+  it('read and unread titles have the same weight; the dot alone marks unread', async () => {
+    listItems.mockResolvedValue({
+      items: [item('i_a', { unread: true }), item('i_b')],
+      nextCursor: null,
+    })
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
+    const [unread, read] = await cardLinks()
+    expect(within(unread).getByRole('heading')).toHaveClass('font-semibold')
+    expect(within(read).getByRole('heading')).toHaveClass('font-semibold')
+  })
+
+  it('a row shows the type label and the short date in one meta line', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T00:00:00Z'))
+    listItems.mockResolvedValue({
+      items: [
+        item('i_a', { publishedAt: '2026-11-15T00:00:00.000Z' }),
+        item('i_b', { type: 'price-watch', createdAt: '2025-03-01T00:00:00.000Z' }),
+      ],
+      nextCursor: null,
+    })
+    render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
+    const [news, price] = await cardLinks()
+    vi.useRealTimers()
+    expect(within(news).getByTestId('row-meta')).toHaveTextContent('News · Nov 15')
+    expect(within(price).getByTestId('row-meta')).toHaveTextContent('Price watch · Mar 1, 2025')
   })
 
   it('after returning from an item the refetched feed shows it read', async () => {
@@ -90,7 +116,6 @@ describe('FeedPage', () => {
       expect.stringContaining('Title i_b'),
     ])
     expect(links[0]).toHaveAttribute('href', '/items/i_a')
-    expect(screen.getAllByText('2026/11/15 09:00')).toHaveLength(2)
   })
 
   it('clicking a card navigates', async () => {

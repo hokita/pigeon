@@ -42,7 +42,7 @@ The page has five steps. Main already covers parts of them, and three merged PRs
 
 ## Review Focus
 
-1. **A long or Japanese title in a compact row or the top bar** must wrap, not overflow. Step 2 tests a 200-character unbroken title.
+1. **A long or Japanese title in a compact row or the top bar** must wrap, not overflow. `break-words` stays on the row title, and `flow.spec.ts` checks that there is no horizontal scroll at 375px.
 2. **An item from an earlier year** must show the year ("Nov 15, 2025"); "Nov 15" alone would be wrong. Step 2 tests `formatRowDate`.
 3. **Opening an item in the reader marks it read.** The list's dot must go without a reload. Step 3 tests it.
 4. **Move to Trash from the reader** must drop the row from the list and clear the reader. Step 3 tests it in `App.test.tsx`; step 4 keeps that test green.
@@ -117,13 +117,14 @@ Rows replace the boxed `FeedCard`s. Each row: unread dot in a 24px left gutter, 
 
 **Interfaces:**
 - Produces: `formatRowDate(iso: string, now?: Date): string`. Asia/Tokyo, `en-US`. "Dec 27" in the current year, "Nov 15, 2025" otherwise.
-- Produces: `FeedRow({ item, q, selected, navigate })`. `selected?: boolean` sets `aria-current="page"` and `bg-muted`. Step 3 uses it.
+- Produces: `FeedRow({ item, q, navigate })`. Step 3 adds `selected?: boolean` (sets `aria-current="page"` and `bg-muted`) together with its first use.
 
 Tests, each written first:
 - `format.test.ts`: `formatRowDate('2026-12-27T08:17:00Z', new Date('2026-12-28T00:00:00Z'))` is `'Dec 27'`. `formatRowDate('2025-11-15T00:00:00Z', new Date('2026-12-28T00:00:00Z'))` is `'Nov 15, 2025'`. `formatRowDate('2026-12-31T15:30:00Z', new Date('2026-12-31T16:00:00Z'))` is `'Jan 1'` (Tokyo date, so the year rolls over).
 - `FeedPage.test.tsx`: replace "an unread item shows a dot and a bold title" with "an unread row shows a dot and says Unread to screen readers; a read row does not". The title weight no longer differs, as in the approved mock. The dot and the `sr-only` "Unread: " stay.
 - `FeedPage.test.tsx`: "a row shows the type label and the short date in one meta line" expects text `News · Nov 15`.
-- `FeedPage.test.tsx`: "a 200-character title without spaces wraps inside the row" expects the heading to have class `break-words`.
+- Long titles: the row keeps `break-words` from the card. No new test, because a test for it would pass before the change. The e2e "no horizontal scroll at 375px" (`flow.spec.ts:191`) still covers overflow.
+- The search snippet loses its 2px left border (unslop-ui rule 1). The highlighted matches already set it apart from the summary.
 
 The e2e `card(page, title)` helpers match links by name and keep working. Screenshots: feed at 1280/390, light and dark, plus the search state.
 

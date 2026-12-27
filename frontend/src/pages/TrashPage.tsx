@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { SignOutButton } from '../components/SignOutButton'
 import { api } from '../api'
-import { TypeBadge } from '../components/FeedCard'
+import { TypeBadge } from '../components/TypeBadge'
 import { formatDate } from '../format'
 import type { Route } from '../router'
 import type { TrashItem } from '../types'
