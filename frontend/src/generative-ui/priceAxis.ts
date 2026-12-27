@@ -1,6 +1,7 @@
 const TICK_INTERVALS = 4
 const NICE_MULTIPLES = [1, 2, 5]
 const FLAT_SPAN_RATIO = 0.1
+const MIN_STEP_YEN = 1
 
 export type PriceAxis = { min: number; max: number; ticks: number[] }
 
@@ -15,7 +16,7 @@ export function priceAxis(prices: number[]): PriceAxis {
   const high = Math.max(...prices)
   const flat = low === high
   const span = flat ? Math.max(high * FLAT_SPAN_RATIO, 1) : high - low
-  const step = niceStep(span / TICK_INTERVALS)
+  const step = Math.max(MIN_STEP_YEN, niceStep(span / TICK_INTERVALS))
   const pad = flat ? step : 0
   const min = Math.floor((low - pad) / step) * step
   const max = Math.ceil((high + pad) / step) * step

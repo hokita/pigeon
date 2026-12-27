@@ -17,4 +17,8 @@ describe('priceAxis', () => {
     expect(axis.ticks[0]).toBe(axis.max)
     expect(axis.ticks.at(-1)).toBe(axis.min)
   })
+
+  it('steps by at least one yen so prices a yen apart get distinct whole-yen ticks', () => {
+    expect(priceAxis([32800, 32801]).ticks).toEqual([32801, 32800])
+  })
 })
