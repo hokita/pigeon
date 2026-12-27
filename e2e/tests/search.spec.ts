@@ -73,3 +73,16 @@ test('search finds items by write-up text and by Japanese title, with filters', 
   await expect(page).toHaveURL(/type=price-watch/)
   await expect(page).toHaveURL(/unread=1/)
 })
+
+test('the search box shows a focus outline when reached by keyboard', async ({ page }) => {
+  await signIn(page)
+  await page.getByRole('button', { name: 'Unread' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(searchBox(page)).toBeFocused()
+  const outline = await searchBox(page).evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { style: style.outlineStyle, width: parseFloat(style.outlineWidth) }
+  })
+  expect(outline.style).not.toBe('none')
+  expect(outline.width).toBeGreaterThan(0)
+})

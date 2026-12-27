@@ -200,7 +200,7 @@ export default function FeedPage({
             setDraft(e.target.value)
             setTooManyWords(false)
           }}
-          className="w-full rounded-full border border-border bg-background py-2 pl-9 pr-10 text-base outline-none focus:border-ring [&::-webkit-search-cancel-button]:hidden"
+          className="w-full rounded-full border border-border bg-background py-2 pl-9 pr-10 text-base [&::-webkit-search-cancel-button]:hidden"
         />
         {q && (
           <button
