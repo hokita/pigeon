@@ -14,11 +14,26 @@ const item = JSON.parse(raw.toString('utf8'))
 const sha256 = createHash('sha256').update(raw).digest('hex')
 const today = new Date().toISOString().slice(0, 10)
 
+const FONT_SIZE_SCALE = {
+  '0.6875rem': '0.75rem',
+  '0.8125rem': '0.875rem',
+  '0.9375rem': '1rem',
+  '1.125rem': '1rem',
+  '1.25rem': '1rem',
+  '2.25rem': '1.5rem',
+  '0.8125em': '0.75rem',
+  '1.0625em': '1rem',
+  '1.125em': '1rem',
+}
+
+const onScale = (key, value) =>
+  key === 'font-size' ? (FONT_SIZE_SCALE[value] ?? value) : value
+
 function block(selector, body, indent) {
   const pad = '  '.repeat(indent)
   const lines = [`${pad}${selector} {`]
   for (const [key, value] of Object.entries(body)) {
-    if (typeof value === 'string') lines.push(`${pad}  ${key}: ${value};`)
+    if (typeof value === 'string') lines.push(`${pad}  ${key}: ${onScale(key, value)};`)
     else lines.push(block(key, value, indent + 1))
   }
   lines.push(`${pad}}`)
