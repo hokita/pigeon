@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import { formatDate, formatPrice } from '../format'
+import { formatDate, formatPrice, typeLabel } from '../format'
 import { Highlight } from '../search/highlight'
 import type { Route } from '../router'
 import type { FeedItemSummary } from '../types'
@@ -7,7 +7,7 @@ import type { FeedItemSummary } from '../types'
 export function TypeBadge({ type }: { type: string }) {
   return (
     <span className="inline-block rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
-      {type}
+      {typeLabel(type)}
     </span>
   )
 }

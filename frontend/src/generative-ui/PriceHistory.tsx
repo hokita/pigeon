@@ -22,7 +22,7 @@ export function PriceHistory({ product, title }: { product: string; title?: stri
     return renderGenerativeUI(
       {
         $type: 'Fact',
-        label: 'First observation',
+        label: 'First price check',
         value: `${formatPrice(points[0].price)} on ${shortDate(points[0].observedAt)}`,
       },
       factOnly
@@ -34,7 +34,7 @@ export function PriceHistory({ product, title }: { product: string; title?: stri
         points={points.map((p) => ({ label: shortDate(p.observedAt), price: p.price }))}
       />
       <figcaption className="text-sm text-muted-foreground mt-1">
-        {name} · {points.length} observations. Recorded by pigeon from Muse&apos;s observations.
+        {name} · {points.length} price checks recorded by pigeon
       </figcaption>
     </figure>
   )

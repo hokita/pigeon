@@ -1,7 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { formatDate, formatPrice, shortDate } from './format'
+import { formatDate, formatPrice, shortDate, typeLabel } from './format'
 
 describe('format', () => {
+  it('typeLabel turns an item type slug into a sentence-case label', () => {
+    expect(typeLabel('news')).toBe('News')
+    expect(typeLabel('price-watch')).toBe('Price watch')
+    expect(typeLabel('deal_alert')).toBe('Deal alert')
+  })
+
   it('formatPrice(32800) is ￥32,800', () => {
     expect(formatPrice(32800)).toBe(
       new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' }).format(32800)

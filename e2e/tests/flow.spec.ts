@@ -63,7 +63,7 @@ test('a price drop shows recorded history', async ({ page }) => {
   )
   await openItem(page, later.url)
   await expect(page.locator('figure svg[data-aui="chart"]')).toBeVisible()
-  await expect(page.locator('figcaption')).toContainText('2 observations')
+  await expect(page.locator('figcaption')).toContainText('2 price checks')
 })
 
 test('an old price item shows history as of its own date', async ({ page }) => {
@@ -77,9 +77,9 @@ test('an old price item shows history as of its own date', async ({ page }) => {
   }
   await signIn(page)
   await openItem(page, items[1].url)
-  await expect(page.locator('figcaption')).toContainText('2 observations')
+  await expect(page.locator('figcaption')).toContainText('2 price checks')
   await openItem(page, items[2].url)
-  await expect(page.locator('figcaption')).toContainText('3 observations')
+  await expect(page.locator('figcaption')).toContainText('3 price checks')
 })
 
 test('the type filter is built from saved types', async ({ page }) => {
@@ -89,12 +89,12 @@ test('the type filter is built from saved types', async ({ page }) => {
   await saveItem(priceItem('filter', 10, 1000))
   await signIn(page)
   const filter = page.getByRole('navigation', { name: 'Filters' })
-  for (const t of ['All', 'news', 'research', 'price-watch']) {
+  for (const t of ['All', 'News', 'Research', 'Price watch']) {
     await expect(filter.getByRole('button', { name: t, exact: true })).toBeVisible()
   }
-  await filter.getByRole('button', { name: 'research', exact: true }).click()
+  await filter.getByRole('button', { name: 'Research', exact: true }).click()
   await expect(page).toHaveURL(/\?type=research$/)
-  await expect(filter.getByRole('button', { name: 'research', exact: true })).toHaveAttribute(
+  await expect(filter.getByRole('button', { name: 'Research', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true'
   )

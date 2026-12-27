@@ -48,7 +48,7 @@ test('search finds items by write-up text and by Japanese title, with filters', 
   await expect(page).not.toHaveURL(/[?&]q=/)
   await expect(card(page, other)).toBeVisible()
 
-  await page.getByRole('button', { name: 'price-watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Price watch', exact: true }).click()
   await expect(page).toHaveURL(/type=price-watch/)
   const q = `ＷＨ－２０００ 値下げ ${RUN}`
   await search(page, q)
@@ -66,7 +66,7 @@ test('search finds items by write-up text and by Japanese title, with filters', 
 
   await page.getByRole('button', { name: 'Unread', exact: true }).click()
   await expect(page).toHaveURL(/unread=1/)
-  await expect(page.getByText(`No unread price-watch items match “${q}”.`)).toBeVisible()
+  await expect(page.getByText(`No unread price watch items match “${q}”.`)).toBeVisible()
 
   await page.getByRole('button', { name: 'Clear search' }).first().click()
   await expect(page).not.toHaveURL(/[?&]q=/)

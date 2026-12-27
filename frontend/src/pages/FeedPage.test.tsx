@@ -99,21 +99,21 @@ describe('FeedPage', () => {
 
   it('the filter shows one button per type from listTypes', async () => {
     render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
-    await screen.findByRole('button', { name: 'price-watch' })
+    await screen.findByRole('button', { name: 'Price watch' })
     const names = within(screen.getByRole('navigation', { name: 'Filters' }))
       .getAllByRole('button')
       .map((b) => b.textContent)
-    expect(names.slice(0, 4)).toEqual(['Unread', 'All', 'price-watch', 'news'])
+    expect(names.slice(0, 4)).toEqual(['Unread', 'All', 'Price watch', 'News'])
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('clicking price-watch calls listItems with that type and sets aria-pressed', async () => {
     const { rerender } = render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'price-watch' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Price watch' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'price-watch' })
     rerender(<FeedPage type="price-watch" navigate={navigate} onSignOut={onSignOut} />)
     await waitFor(() => expect(listItems).toHaveBeenLastCalledWith({ type: 'price-watch' }))
-    expect(screen.getByRole('button', { name: 'price-watch' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Price watch' })).toHaveAttribute(
       'aria-pressed',
       'true'
     )
@@ -122,7 +122,7 @@ describe('FeedPage', () => {
   it('a URL type missing from listTypes still filters', async () => {
     render(<FeedPage type="reading-list" navigate={navigate} onSignOut={onSignOut} />)
     await waitFor(() => expect(listItems).toHaveBeenCalledWith({ type: 'reading-list' }))
-    expect(await screen.findByRole('button', { name: 'reading-list' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Reading list' })).toHaveAttribute(
       'aria-pressed',
       'true'
     )
@@ -256,7 +256,7 @@ describe('FeedPage unread filter', () => {
 
   it('type chips keep it on', async () => {
     render(<FeedPage unread navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'news' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'News' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news', unread: true })
     fireEvent.click(screen.getByRole('button', { name: 'All' }))
     expect(navigate).toHaveBeenLastCalledWith({ page: 'feed', unread: true })
@@ -363,10 +363,10 @@ describe('FeedPage pull to refresh', () => {
     listTypes.mockReset()
     listTypes.mockResolvedValueOnce(types('news')).mockResolvedValueOnce(types('news', 'research'))
     render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
-    await screen.findByRole('button', { name: 'news' })
-    expect(screen.queryByRole('button', { name: 'research' })).toBeNull()
+    await screen.findByRole('button', { name: 'News' })
+    expect(screen.queryByRole('button', { name: 'Research' })).toBeNull()
     pullDown(200)
-    await screen.findByRole('button', { name: 'research' })
+    await screen.findByRole('button', { name: 'Research' })
     expect(listTypes).toHaveBeenCalledTimes(2)
   })
 
@@ -377,12 +377,12 @@ describe('FeedPage pull to refresh', () => {
       .mockResolvedValueOnce({ items: [item('i_a')], nextCursor: null })
       .mockResolvedValueOnce({ items: [item('i_new')], nextCursor: null })
     render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
-    await screen.findByRole('button', { name: 'news' })
+    await screen.findByRole('button', { name: 'News' })
     pullDown(200)
     await screen.findByText('Title i_new')
     await waitFor(() => expect(listTypes).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
-    expect(screen.getByRole('button', { name: 'news' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'News' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -519,10 +519,10 @@ describe('FeedPage pull during the first type list load', () => {
     render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
-    await screen.findByRole('button', { name: 'research' })
+    await screen.findByRole('button', { name: 'Research' })
     first.resolve(types('stale'))
     await settle(first.promise)
-    expect(screen.getByRole('button', { name: 'research' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Research' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'stale' })).toBeNull()
   })
 
@@ -532,11 +532,11 @@ describe('FeedPage pull during the first type list load', () => {
     render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
     pullDown(200)
-    await screen.findByRole('button', { name: 'research' })
+    await screen.findByRole('button', { name: 'Research' })
     first.reject(new Error('x'))
     await settle(first.promise)
-    expect(screen.getByRole('button', { name: 'research' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'news' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Research' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'News' })).toBeInTheDocument()
   })
 })
 
@@ -713,7 +713,7 @@ describe('FeedPage search', () => {
       <FeedPage q="値下げ" unread type="price-watch" navigate={navigate} onSignOut={onSignOut} />
     )
     expect(
-      await screen.findByText('1 unread price-watch item matches “値下げ”')
+      await screen.findByText('1 unread price watch item matches “値下げ”')
     ).toBeInTheDocument()
   })
 
@@ -730,7 +730,7 @@ describe('FeedPage search', () => {
   it('chips and the Unread toggle keep the query', async () => {
     render(<FeedPage q="x" navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText('Title i_a')
-    fireEvent.click(await screen.findByRole('button', { name: 'news' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'News' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', type: 'news', q: 'x' })
     fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed', unread: true, q: 'x' })

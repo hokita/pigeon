@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { typeLabel } from '../format'
 import { SignOutButton } from '../components/SignOutButton'
 import { api } from '../api'
 import { FeedCard } from '../components/FeedCard'
@@ -28,7 +29,7 @@ const feedRoute = (type?: string, unread?: boolean, q?: string): FeedRoute => ({
 })
 
 const scopeWords = (type?: string, unread?: boolean) =>
-  [unread ? 'unread' : '', type ?? '']
+  [unread ? 'unread' : '', type ? typeLabel(type).toLowerCase() : '']
     .filter(Boolean)
     .map((w) => `${w} `)
     .join('')
@@ -224,7 +225,7 @@ export default function FeedPage({
           Unread
         </button>
         {chip('All', undefined)}
-        {filters.map((t) => chip(t, t))}
+        {filters.map((t) => chip(typeLabel(t), t))}
       </nav>
       {state.status === 'loading' && <p className="text-muted-foreground">Loading…</p>}
       {state.status === 'error' && (
