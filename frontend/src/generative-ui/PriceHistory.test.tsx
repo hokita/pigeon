@@ -37,6 +37,18 @@ describe('PriceHistory', () => {
     expect(caption).toContain("Recorded by pigeon from Muse's observations.")
   })
 
+  it('labels the y-axis from the observed price range so a drop is visible', () => {
+    const { container } = show({ $type: 'PriceHistory', product: 'sku:wh' })
+    const ticks = [...container.querySelectorAll('[data-aui="chart-ticks"] > *')].map(
+      (t) => t.textContent
+    )
+    expect(ticks[0]).toBe('￥40,000')
+    expect(ticks.at(-1)).toBe('￥32,000')
+    expect(container.querySelector('svg[data-aui="chart"]')!.getAttribute('aria-label')).toBe(
+      'Price from ￥39,600 on 11/1 to ￥32,800 on 11/3'
+    )
+  })
+
   it('uses the title prop in the caption', () => {
     const { container } = show({ $type: 'PriceHistory', product: 'sku:wh', title: 'Headphones' })
     expect(container.querySelector('figcaption')!.textContent).toContain(
