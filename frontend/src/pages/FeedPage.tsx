@@ -8,6 +8,7 @@ import { usePullToRefresh } from '../pullToRefresh/usePullToRefresh'
 import { MAX_QUERY_LENGTH, type FeedRoute, type Route } from '../router'
 import { MAX_QUERY_TERMS, queryTerms } from '../search/text'
 import type { FeedItemSummary, ItemType } from '../types'
+import { BUTTON_CLASS } from '../components/buttonClass'
 
 type State =
   | { status: 'loading' }
@@ -33,8 +34,6 @@ const scopeWords = (type?: string, unread?: boolean) =>
     .filter(Boolean)
     .map((w) => `${w} `)
     .join('')
-
-const BUTTON_CLASS = 'rounded-box border border-border px-4 py-2'
 
 const CHIP_CLASS =
   'shrink-0 rounded-full border border-border px-3 py-1 text-sm aria-pressed:bg-primary aria-pressed:text-background'
@@ -231,11 +230,7 @@ export default function FeedPage({
       {state.status === 'error' && (
         <div role="alert">
           <p>{q ? "Couldn't search." : "Couldn't load the feed."}</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="rounded-box border border-border px-4 py-2"
-          >
+          <button type="button" onClick={retry} className={BUTTON_CLASS}>
             Retry
           </button>
         </div>
@@ -243,11 +238,7 @@ export default function FeedPage({
       {state.status === 'ready' && refreshFailed && (
         <div role="alert" className="mb-4">
           <p>Couldn&apos;t refresh the feed.</p>
-          <button
-            type="button"
-            onClick={pull.refresh}
-            className="rounded-box border border-border px-4 py-2"
-          >
+          <button type="button" onClick={pull.refresh} className={BUTTON_CLASS}>
             Retry
           </button>
         </div>
@@ -305,7 +296,7 @@ export default function FeedPage({
           type="button"
           onClick={loadMore}
           disabled={loadingMore || pull.refreshing}
-          className="mt-4 w-full rounded-box border border-border px-4 py-2"
+          className={`mt-4 w-full ${BUTTON_CLASS}`}
         >
           {q ? 'Search older items' : 'Load more'}
         </button>

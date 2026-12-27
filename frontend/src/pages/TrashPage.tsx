@@ -5,6 +5,7 @@ import { TypeBadge } from '../components/FeedCard'
 import { formatDate } from '../format'
 import type { Route } from '../router'
 import type { TrashItem } from '../types'
+import { BUTTON_CLASS } from '../components/buttonClass'
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; items: TrashItem[] }
 
@@ -33,12 +34,7 @@ function TrashRow({ item, onRestored }: { item: TrashItem; onRestored: () => voi
         <span aria-hidden="true">·</span>
         <time dateTime={item.trashedAt}>{formatDate(item.trashedAt)}</time>
       </p>
-      <button
-        type="button"
-        onClick={() => void restore()}
-        disabled={busy}
-        className="rounded-box border border-border px-4 py-2"
-      >
+      <button type="button" onClick={() => void restore()} disabled={busy} className={BUTTON_CLASS}>
         Restore
       </button>
       {failed && (
@@ -107,7 +103,7 @@ export default function TrashPage({
               setState({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-box border border-border px-4 py-2"
+            className={BUTTON_CLASS}
           >
             Retry
           </button>

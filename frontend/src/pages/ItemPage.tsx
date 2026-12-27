@@ -9,6 +9,7 @@ import { usePullToRefresh } from '../pullToRefresh/usePullToRefresh'
 import { safeLinkUrl } from '../generative-ui/safeUrl'
 import { routePath, type FeedRoute, type Route } from '../router'
 import type { FeedSource, ItemResponse } from '../types'
+import { BUTTON_CLASS, QUIET_BUTTON_CLASS, SMALL_BUTTON_CLASS } from '../components/buttonClass'
 
 type State =
   | { status: 'loading' }
@@ -71,7 +72,7 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
       <button
         type="button"
         onClick={() => setAsking(true)}
-        className="text-sm text-muted-foreground rounded-box border border-border px-3 py-1 mb-6"
+        className={`mb-6 ${QUIET_BUTTON_CLASS}`}
       >
         Delete
       </button>
@@ -88,7 +89,7 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
         type="button"
         onClick={() => void confirm()}
         disabled={busy}
-        className="rounded-box border border-border px-3 py-1 font-semibold"
+        className={`font-semibold ${SMALL_BUTTON_CLASS}`}
       >
         Move to Trash
       </button>
@@ -96,7 +97,7 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
         type="button"
         onClick={() => setAsking(false)}
         disabled={busy}
-        className="rounded-box border border-border px-3 py-1"
+        className={SMALL_BUTTON_CLASS}
       >
         Cancel
       </button>
@@ -184,11 +185,7 @@ export default function ItemPage({
       {state.status === 'ready' && refreshFailed && (
         <div role="alert" className="mt-4">
           <p>Couldn&apos;t refresh this item.</p>
-          <button
-            type="button"
-            onClick={pull.refresh}
-            className="rounded-box border border-border px-4 py-2"
-          >
+          <button type="button" onClick={pull.refresh} className={BUTTON_CLASS}>
             Retry
           </button>
         </div>
@@ -204,7 +201,7 @@ export default function ItemPage({
               setState({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="rounded-box border border-border px-4 py-2"
+            className={BUTTON_CLASS}
           >
             Retry
           </button>
