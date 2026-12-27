@@ -1,10 +1,8 @@
+import { QUIET_BUTTON_CLASS } from './buttonClass'
+
 export function SignOutButton({ onSignOut }: { onSignOut: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onSignOut}
-      className="text-sm text-muted-foreground rounded-box border border-border px-3 py-1"
-    >
+    <button type="button" onClick={onSignOut} className={QUIET_BUTTON_CLASS}>
       Sign out
     </button>
   )
