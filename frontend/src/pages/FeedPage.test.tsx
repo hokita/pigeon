@@ -35,12 +35,14 @@ beforeEach(() => {
 })
 
 describe('FeedPage', () => {
-  it('puts Sign out in the heading row', async () => {
-    listItems.mockResolvedValue({ items: [item('a')], nextCursor: null })
+  it('puts the brand, the search box and Sign out in one top bar, above the filters', async () => {
     render(<FeedPage navigate={navigate} onSignOut={onSignOut} />)
-    const row = screen.getByRole('heading', { level: 1 }).parentElement!
-    fireEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+    const bar = screen.getByRole('banner')
+    expect(within(bar).getByRole('heading', { level: 1, name: 'pigeon' })).toBeInTheDocument()
+    expect(within(bar).getByRole('searchbox', { name: 'Search items' })).toBeInTheDocument()
+    fireEvent.click(within(bar).getByRole('button', { name: 'Sign out' }))
     expect(onSignOut).toHaveBeenCalledTimes(1)
+    expect(within(bar).queryByRole('navigation', { name: 'Filters' })).toBeNull()
     await cardLinks()
   })
 

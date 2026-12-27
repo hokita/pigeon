@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { typeLabel } from '../format'
-import { SignOutButton } from '../components/SignOutButton'
+import { Search, X } from 'lucide-react'
+import { TopBar } from '../components/TopBar'
 import { api } from '../api'
 import { FeedCard } from '../components/FeedCard'
 import { PullIndicator } from '../pullToRefresh/PullIndicator'
@@ -166,153 +167,146 @@ export default function FeedPage({
   const count = ready?.items.length ?? 0
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-6">
-      <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <h1 className="text-2xl font-bold m-0">pigeon</h1>
-        <SignOutButton onSignOut={onSignOut} />
-      </div>
-      <form role="search" onSubmit={search} className="relative mb-3">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <input
-          name="q"
-          type="search"
-          enterKeyHint="search"
-          aria-label="Search items"
-          placeholder="Search titles and text"
-          maxLength={MAX_QUERY_LENGTH}
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value)
-            setTooManyWords(false)
-          }}
-          className="w-full rounded-full border border-border bg-background py-2 pl-9 pr-10 text-base [&::-webkit-search-cancel-button]:hidden"
-        />
-        {q && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={() => navigate(feedRoute(type, unread))}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-2 text-lg leading-none text-muted-foreground"
-          >
-            ×
-          </button>
-        )}
-      </form>
-      {tooManyWords && (
-        <p role="alert" className="mt-0 mb-3 text-sm">
-          Use at most {MAX_QUERY_TERMS} words.
-        </p>
-      )}
-      <nav aria-label="Filters" className="flex gap-2 overflow-x-auto pb-2 mb-3">
-        <button
-          type="button"
-          aria-pressed={unread === true}
-          onClick={() => navigate(feedRoute(type, !unread, q))}
-          className={`mr-2 ${CHIP_CLASS}`}
-        >
-          Unread
-        </button>
-        {chip('All', undefined)}
-        {filters.map((t) => chip(typeLabel(t), t))}
-      </nav>
-      {state.status === 'loading' && <p className="text-muted-foreground">Loading…</p>}
-      {state.status === 'error' && (
-        <div role="alert">
-          <p>{q ? "Couldn't search." : "Couldn't load the feed."}</p>
-          <button type="button" onClick={retry} className={BUTTON_CLASS}>
-            Retry
-          </button>
-        </div>
-      )}
-      {state.status === 'ready' && refreshFailed && (
-        <div role="alert" className="mb-4">
-          <p>Couldn&apos;t refresh the feed.</p>
-          <button type="button" onClick={pull.refresh} className={BUTTON_CLASS}>
-            Retry
-          </button>
-        </div>
-      )}
-      {q && ready && count > 0 && (
-        <p role="status" className="mt-0 mb-3 text-sm text-muted-foreground">
-          {count} {scope}
-          {count === 1 ? 'item matches' : 'items match'} “{q}”
-        </p>
-      )}
-      {q && ready && count === 0 && ready.nextCursor && (
-        <p role="status" className="text-muted-foreground">
-          No matches in the newest items.
-        </p>
-      )}
-      {q && ready && count === 0 && !ready.nextCursor && (
-        <div role="status" className="py-6 text-center">
-          <p className="mt-0 mb-3">
-            No {scope}items match “{q}”.
-          </p>
-          <div className="flex justify-center gap-2">
-            {scope && (
-              <button
-                type="button"
-                onClick={() => navigate(feedRoute(undefined, undefined, q))}
-                className={BUTTON_CLASS}
-              >
-                Search all items
-              </button>
-            )}
+    <>
+      <TopBar onSignOut={onSignOut}>
+        <form role="search" onSubmit={search} className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            name="q"
+            type="search"
+            enterKeyHint="search"
+            aria-label="Search items"
+            placeholder="Search titles and text"
+            maxLength={MAX_QUERY_LENGTH}
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setTooManyWords(false)
+            }}
+            className="w-full rounded-full border border-border bg-background py-2 pl-9 pr-10 text-base [&::-webkit-search-cancel-button]:hidden"
+          />
+          {q && (
             <button
               type="button"
+              aria-label="Clear search"
               onClick={() => navigate(feedRoute(type, unread))}
-              className={BUTTON_CLASS}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground"
             >
-              Clear search
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          )}
+        </form>
+      </TopBar>
+      <main className="max-w-3xl mx-auto px-4 py-4">
+        <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
+        {tooManyWords && (
+          <p role="alert" className="mt-0 mb-3 text-sm">
+            Use at most {MAX_QUERY_TERMS} words.
+          </p>
+        )}
+        <nav aria-label="Filters" className="flex gap-2 overflow-x-auto pb-2 mb-3">
+          <button
+            type="button"
+            aria-pressed={unread === true}
+            onClick={() => navigate(feedRoute(type, !unread, q))}
+            className={`mr-2 ${CHIP_CLASS}`}
+          >
+            Unread
+          </button>
+          {chip('All', undefined)}
+          {filters.map((t) => chip(typeLabel(t), t))}
+        </nav>
+        {state.status === 'loading' && <p className="text-muted-foreground">Loading…</p>}
+        {state.status === 'error' && (
+          <div role="alert">
+            <p>{q ? "Couldn't search." : "Couldn't load the feed."}</p>
+            <button type="button" onClick={retry} className={BUTTON_CLASS}>
+              Retry
             </button>
           </div>
-        </div>
-      )}
-      {!q && ready && count === 0 && (
-        <p className="text-muted-foreground">
-          {unread ? 'No unread items.' : 'Nothing yet. Items Muse saves show up here.'}
-        </p>
-      )}
-      {state.status === 'ready' && state.items.length > 0 && (
-        <ul className="list-none p-0 m-0 flex flex-col gap-3">
-          {state.items.map((item) => (
-            <FeedCard key={item.id} item={item} q={q} navigate={navigate} />
-          ))}
-        </ul>
-      )}
-      {state.status === 'ready' && state.nextCursor && (
-        <button
-          type="button"
-          onClick={loadMore}
-          disabled={loadingMore || pull.refreshing}
-          className={`mt-4 w-full ${BUTTON_CLASS}`}
-        >
-          {q ? 'Search older items' : 'Load more'}
-        </button>
-      )}
-      <footer className="mt-8 text-center">
-        <a
-          href="/trash"
-          onClick={(e) => {
-            e.preventDefault()
-            navigate({ page: 'trash' })
-          }}
-          className="text-sm text-muted-foreground"
-        >
-          Trash
-        </a>
-      </footer>
-    </main>
+        )}
+        {state.status === 'ready' && refreshFailed && (
+          <div role="alert" className="mb-4">
+            <p>Couldn&apos;t refresh the feed.</p>
+            <button type="button" onClick={pull.refresh} className={BUTTON_CLASS}>
+              Retry
+            </button>
+          </div>
+        )}
+        {q && ready && count > 0 && (
+          <p role="status" className="mt-0 mb-3 text-sm text-muted-foreground">
+            {count} {scope}
+            {count === 1 ? 'item matches' : 'items match'} “{q}”
+          </p>
+        )}
+        {q && ready && count === 0 && ready.nextCursor && (
+          <p role="status" className="text-muted-foreground">
+            No matches in the newest items.
+          </p>
+        )}
+        {q && ready && count === 0 && !ready.nextCursor && (
+          <div role="status" className="py-6 text-center">
+            <p className="mt-0 mb-3">
+              No {scope}items match “{q}”.
+            </p>
+            <div className="flex justify-center gap-2">
+              {scope && (
+                <button
+                  type="button"
+                  onClick={() => navigate(feedRoute(undefined, undefined, q))}
+                  className={BUTTON_CLASS}
+                >
+                  Search all items
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate(feedRoute(type, unread))}
+                className={BUTTON_CLASS}
+              >
+                Clear search
+              </button>
+            </div>
+          </div>
+        )}
+        {!q && ready && count === 0 && (
+          <p className="text-muted-foreground">
+            {unread ? 'No unread items.' : 'Nothing yet. Items Muse saves show up here.'}
+          </p>
+        )}
+        {state.status === 'ready' && state.items.length > 0 && (
+          <ul className="list-none p-0 m-0 flex flex-col gap-3">
+            {state.items.map((item) => (
+              <FeedCard key={item.id} item={item} q={q} navigate={navigate} />
+            ))}
+          </ul>
+        )}
+        {state.status === 'ready' && state.nextCursor && (
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loadingMore || pull.refreshing}
+            className={`mt-4 w-full ${BUTTON_CLASS}`}
+          >
+            {q ? 'Search older items' : 'Load more'}
+          </button>
+        )}
+        <footer className="mt-8 text-center">
+          <a
+            href="/trash"
+            onClick={(e) => {
+              e.preventDefault()
+              navigate({ page: 'trash' })
+            }}
+            className="text-sm text-muted-foreground"
+          >
+            Trash
+          </a>
+        </footer>
+      </main>
+    </>
   )
 }
