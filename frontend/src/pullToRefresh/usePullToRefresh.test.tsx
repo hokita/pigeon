@@ -12,8 +12,14 @@ function deferred() {
   return { promise, resolve }
 }
 
-function Harness({ onRefresh }: { onRefresh: () => Promise<void> }) {
-  const pull = usePullToRefresh(onRefresh)
+function Harness({
+  onRefresh,
+  enabled = true,
+}: {
+  onRefresh: () => Promise<void>
+  enabled?: boolean
+}) {
+  const pull = usePullToRefresh(onRefresh, { enabled })
   return (
     <>
       <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
@@ -31,6 +37,17 @@ function setScrollY(value: number) {
 afterEach(() => setScrollY(0))
 
 describe('usePullToRefresh', () => {
+  it('when disabled, a pull does nothing but the refresh button still works', async () => {
+    const onRefresh = vi.fn(() => Promise.resolve())
+    render(<Harness onRefresh={onRefresh} enabled={false} />)
+    pullDown(200)
+    expect(onRefresh).not.toHaveBeenCalled()
+    expect(screen.queryByRole('status', { name: 'Refreshing' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'go' }))
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+  })
+
   it('a pull past the threshold calls onRefresh once and shows the spinner until it settles', async () => {
     const d = deferred()
     const onRefresh = vi.fn(() => d.promise)
