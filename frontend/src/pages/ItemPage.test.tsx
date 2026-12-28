@@ -444,3 +444,71 @@ describe('ItemPage delete', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 })
+
+describe('ItemPage beside the feed', () => {
+  const onRead = vi.fn()
+  const onTrashed = vi.fn()
+  const reader = { onRead, onTrashed }
+
+  it('has no back link, no Sign out and no main landmark of its own', async () => {
+    getItem.mockResolvedValue(response())
+    render(<ItemPage id={ID} reader={reader} navigate={navigate} onSignOut={onSignOut} />)
+    await screen.findByRole('heading', { level: 1, name: 'Heat pumps' })
+    expect(screen.queryByRole('link', { name: '← Feed' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    expect(screen.queryByRole('main')).toBeNull()
+  })
+
+  it('tells the feed when it marks an unread item read', async () => {
+    getItem.mockResolvedValue(response({ unread: true }))
+    render(<ItemPage id={ID} reader={reader} navigate={navigate} onSignOut={onSignOut} />)
+    await waitFor(() => expect(onRead).toHaveBeenCalledWith(ID))
+    expect(markRead).toHaveBeenCalledWith(ID)
+  })
+
+  it('marks the item read once even when the feed re-renders it with new callbacks', async () => {
+    getItem.mockResolvedValue(response({ unread: true }))
+    const { rerender } = render(
+      <ItemPage id={ID} reader={{ onRead, onTrashed }} navigate={navigate} onSignOut={onSignOut} />
+    )
+    await waitFor(() => expect(onRead).toHaveBeenCalledTimes(1))
+    rerender(
+      <ItemPage id={ID} reader={{ onRead, onTrashed }} navigate={navigate} onSignOut={onSignOut} />
+    )
+    rerender(
+      <ItemPage id={ID} reader={{ onRead, onTrashed }} navigate={navigate} onSignOut={onSignOut} />
+    )
+    expect(markRead).toHaveBeenCalledTimes(1)
+    expect(onRead).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the feed after a move to Trash succeeds, then returns to the feed', async () => {
+    getItem.mockResolvedValue(response())
+    deleteItem.mockResolvedValue(undefined)
+    render(<ItemPage id={ID} reader={reader} navigate={navigate} onSignOut={onSignOut} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Move to Trash' }))
+    await waitFor(() => expect(onTrashed).toHaveBeenCalledWith(ID))
+    expect(navigate).toHaveBeenCalledWith({ page: 'feed' })
+  })
+
+  it('does not tell the feed when the move to Trash fails', async () => {
+    getItem.mockResolvedValue(response())
+    deleteItem.mockRejectedValue(new Error('offline'))
+    render(<ItemPage id={ID} reader={reader} navigate={navigate} onSignOut={onSignOut} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Move to Trash' }))
+    await screen.findByText("Couldn't move this item to Trash.")
+    expect(onTrashed).not.toHaveBeenCalled()
+  })
+
+  it('does not refresh on a pull', async () => {
+    getItem.mockResolvedValue(response())
+    render(<ItemPage id={ID} reader={reader} navigate={navigate} onSignOut={onSignOut} />)
+    await screen.findByRole('heading', { level: 1, name: 'Heat pumps' })
+    pullDown(200)
+    expect(getItem).toHaveBeenCalledTimes(1)
+  })
+})

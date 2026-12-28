@@ -5,7 +5,7 @@ import type { FeedItemSummary } from '../types'
 const { listItems, listTypes } = vi.hoisted(() => ({ listItems: vi.fn(), listTypes: vi.fn() }))
 vi.mock('../api', () => ({ api: { listItems, listTypes } }))
 
-import FeedPage from './FeedPage'
+import FeedPage, { type FeedReader } from './FeedPage'
 
 const cardLinks = async () => within(await screen.findByRole('list')).getAllByRole('link')
 import { pullDown } from '../testing/pull'
@@ -223,6 +223,57 @@ async function settle(promise: Promise<unknown>) {
 
 const types = (...names: string[]) =>
   names.map((type) => ({ type, count: 1, lastItemAt: '2026-11-15T00:00:00.000Z' }))
+
+describe('FeedPage beside the reader', () => {
+  const reader = (over: Partial<FeedReader> = {}): FeedReader => ({
+    readIds: new Set(),
+    trashedIds: new Set(),
+    ...over,
+  })
+
+  it('renders no top bar and no main landmark of its own', async () => {
+    render(<FeedPage reader={reader()} navigate={navigate} onSignOut={onSignOut} />)
+    await cardLinks()
+    expect(screen.queryByRole('banner')).toBeNull()
+    expect(screen.queryByRole('main')).toBeNull()
+    expect(screen.getByRole('navigation', { name: 'Filters' })).toBeInTheDocument()
+  })
+
+  it('marks the open item as the current page', async () => {
+    render(
+      <FeedPage reader={reader({ selectedId: 'i_b' })} navigate={navigate} onSignOut={onSignOut} />
+    )
+    const [a, b] = await cardLinks()
+    expect(b).toHaveAttribute('aria-current', 'page')
+    expect(a).not.toHaveAttribute('aria-current')
+  })
+
+  it('drops the dot of an item read in the reader and the row of one trashed there', async () => {
+    listItems.mockResolvedValue({
+      items: [item('i_a', { unread: true }), item('i_b', { unread: true }), item('i_c')],
+      nextCursor: null,
+    })
+    render(
+      <FeedPage
+        reader={reader({ readIds: new Set(['i_a']), trashedIds: new Set(['i_c']) })}
+        navigate={navigate}
+        onSignOut={onSignOut}
+      />
+    )
+    const [a, b, ...rest] = await cardLinks()
+    expect(rest).toHaveLength(0)
+    expect(within(a).queryByTestId('unread-dot')).toBeNull()
+    expect(a).not.toHaveAccessibleName(/Unread/)
+    expect(within(b).getByTestId('unread-dot')).toBeInTheDocument()
+  })
+
+  it('does not refresh on a pull, because the panes scroll inside the window', async () => {
+    render(<FeedPage reader={reader()} navigate={navigate} onSignOut={onSignOut} />)
+    await cardLinks()
+    pullDown(200)
+    expect(listItems).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('FeedPage Trash link', () => {
   it('opens the trash', async () => {

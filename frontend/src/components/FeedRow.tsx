@@ -7,10 +7,12 @@ import type { FeedItemSummary } from '../types'
 export function FeedRow({
   item,
   q = '',
+  selected = false,
   navigate,
 }: {
   item: FeedItemSummary
   q?: string
+  selected?: boolean
   navigate: (route: Route) => void
 }) {
   const product = item.products[0]
@@ -25,7 +27,8 @@ export function FeedRow({
       <a
         href={`/items/${item.id}`}
         onClick={onClick}
-        className="flex gap-3 px-4 py-4 no-underline text-inherit hover:bg-muted"
+        aria-current={selected ? 'page' : undefined}
+        className="flex gap-3 px-4 py-4 no-underline text-inherit hover:bg-muted aria-[current=page]:bg-muted"
       >
         <div className="flex h-5 w-2 shrink-0 items-center">
           {item.unread && (

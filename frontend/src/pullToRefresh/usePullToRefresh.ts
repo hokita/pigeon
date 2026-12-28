@@ -6,7 +6,10 @@ const firstTouch = (e: TouchEvent): Point => ({
   y: e.touches[0].clientY,
 })
 
-export function usePullToRefresh(onRefresh: () => Promise<void>): {
+export function usePullToRefresh(
+  onRefresh: () => Promise<void>,
+  { enabled = true }: { enabled?: boolean } = {}
+): {
   distance: number
   refreshing: boolean
   refresh: () => void
@@ -32,6 +35,7 @@ export function usePullToRefresh(onRefresh: () => Promise<void>): {
   }, [])
 
   useEffect(() => {
+    if (!enabled) return
     const onStart = (e: TouchEvent) => {
       gesture.current =
         e.touches.length === 1 && !inFlight.current
@@ -68,7 +72,7 @@ export function usePullToRefresh(onRefresh: () => Promise<void>): {
       window.removeEventListener('touchend', onEnd)
       window.removeEventListener('touchcancel', onCancel)
     }
-  }, [refresh])
+  }, [refresh, enabled])
 
   return { distance, refreshing, refresh }
 }

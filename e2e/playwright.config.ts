@@ -11,6 +11,7 @@ export default defineConfig({
   globalSetup: './global-setup.ts',
   use: {
     baseURL: 'http://localhost:5190',
+    viewport: { width: 900, height: 720 },
     trace: 'on-first-retry',
   },
   reporter: [['list'], ['html', { open: 'never' }]],

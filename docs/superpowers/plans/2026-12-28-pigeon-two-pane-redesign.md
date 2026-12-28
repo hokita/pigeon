@@ -47,6 +47,7 @@ The page has five steps. Main already covers parts of them, and three merged PRs
 3. **Opening an item in the reader marks it read.** The list's dot must go without a reload. Step 3 tests it.
 4. **Move to Trash from the reader** must drop the row from the list and clear the reader. Step 3 tests it in `App.test.tsx`; step 4 keeps that test green.
 5. **Resizing across 1024px with an item open** must keep the item and the filters (the URL is the state). Step 3 tests both `matchMedia` states.
+6. **A parent re-render must not post `markRead` again.** Step 3 tests that new `reader` callbacks don't re-run the mark.
 
 ---
 
@@ -132,30 +133,17 @@ The e2e `card(page, title)` helpers match links by name and keep working. Screen
 
 ## Step 3 (PR 3): Desktop two-pane
 
-From 1024px, `App` renders the shared shell when the route is the feed or an item: `TopBar` (with the search form) across the top, then the feed list (448px, its own scroll) beside the reader (the rest of the width, its own scroll). The reader mounts the same `ItemPage` (`key={route.id}`), which renders `ItemRenderer`. With no item open, the reader shows "Select an item to read it here." Below 1024px, nothing changes: the feed and the item stay separate pages. Trash stays its own page at every width.
+From 1024px, `App` renders `ReaderLayout` for the feed and item routes. A full-width `TopBar` (brand, search, Sign out) sits over the feed list (448px, its own scroll) and the reader (the rest, its own scroll). The reader mounts the same `ItemPage`, which renders `ItemRenderer`. With no item open it says "Select an item to read it here." Below 1024px nothing changes. Trash is its own page at every width.
 
-**Files:**
-- Create: `frontend/src/useWideLayout.ts`: `useWideLayout(): boolean`, from `matchMedia('(min-width: 1024px)')` with a `change` listener.
-- Create: `frontend/src/pages/ReaderLayout.tsx`: `ReaderLayout({ feed, itemId, navigate, onSignOut })`.
-- Modify: `frontend/src/App.tsx:46-68`. The wide branch renders `ReaderLayout` for `feed` and `item` routes. The `lastFeed` state (`App.tsx:13-20`) already gives the list's filters while an item is open.
-- Modify: `frontend/src/pages/FeedPage.tsx`. It takes `selectedId?: string` and `layout: 'page' | 'pane'`. In `pane` mode, `TopBar` is not rendered (the shell renders it), the list scrolls in its own container, and pull to refresh is off (`usePullToRefresh` listens to window scroll, and the panes don't scroll the window).
-- Modify: `frontend/src/pages/ItemPage.tsx`. It takes `layout: 'page' | 'pane'`. In `pane` mode it has no "← Feed" row and no pull to refresh. It calls `onRead(id)` and `onTrashed(id)` callbacks so the list can update.
-- Test: `frontend/src/App.test.tsx`, `frontend/src/pages/FeedPage.test.tsx`, `frontend/src/pages/ItemPage.test.tsx`, new `e2e/tests/two-pane.spec.ts` (viewport 1280×800).
-
-Decisions:
-- **The list stays mounted while items change.** `FeedPage` is keyed by `routePath(lastFeed)`, not by the route, so its scroll position and loaded pages survive opening another item.
-- **The list updates in place after a read or a trash.** `onRead` clears that row's dot. `onTrashed` removes the row and navigates to `lastFeed`, which clears the reader. Neither refetches.
-- **One `<h1>` per screen.** In the wide shell the brand is not a heading. The item title is the `<h1>`, or "Feed" (`sr-only`) when no item is open. `trash.spec.ts:28,56` expect `heading level 1 'pigeon'` after a trash at the default 1280 viewport, so they change to wait for the empty reader text.
-
-Tests, each written first:
-- `App.test.tsx` (mock `matchMedia` wide): at `/items/i_…` the list and the item heading are both on screen. Clicking another row changes the item and the list's `listItems` is not called again.
-- `App.test.tsx` (narrow): at `/items/i_…` only the item page renders, with "← Feed".
-- `App.test.tsx` (wide): a `change` event to narrow keeps the item open as a page, and back again restores two panes.
-- `App.test.tsx` (wide): after the item's Move to Trash succeeds, the row is gone and the reader shows the empty text.
-- `FeedPage.test.tsx`: the row whose id is `selectedId` has `aria-current="page"`.
-- `two-pane.spec.ts`: open an item, check the URL is `/items/…` and the row is still visible; the unread dot is gone; Back restores the previous item; a filter chip keeps the open item.
-
-Screenshots: feed and item at 1280 (light and dark), plus the same at 390 to show the phone is unchanged.
+As built:
+- `useWideLayout()` (`frontend/src/useWideLayout.ts`) reads `matchMedia('(min-width: 1024px)')` through `useSyncExternalStore`.
+- `SearchForm` (`frontend/src/search/SearchForm.tsx`) moves out of `FeedPage` with its own draft state, so the wide top bar can hold it. Done first, as a refactor commit with no behaviour change.
+- `appState.ts` holds the route reducer. It keeps `lastFeed` as before, plus the ids read or trashed in the reader. Those ids reset whenever the list's filters change or Trash is opened, so a restored item shows again.
+- `FeedPage` and `ItemPage` take an optional `reader` prop. Its presence means the pane layout: no top bar or back row, no `<main>` of their own (`ReaderLayout` gives the reader pane the `<main>`), and pull to refresh is off. Pull to refresh listens to window scroll, and in two panes the window doesn't scroll. `FeedPage`'s `reader` carries `selectedId` (`aria-current="page"` on the row), `readIds` and `trashedIds`. `ItemPage`'s carries `onRead` and `onTrashed`.
+- The list stays mounted while items change (keyed by `routePath(lastFeed)`), so its scroll and loaded pages survive. The reader pane is keyed by item id, so a new item starts at the top.
+- The brand is the `<h1>` only while no item is open. The item title is the `<h1>` otherwise.
+- Searching or picking a filter chip navigates to the feed route, which closes the open item. `/items/:id` URLs carry no filters.
+- e2e: the default viewport is 900×720, so the existing specs keep covering the page flow that phones and narrow windows use. `two-pane.spec.ts` runs at 1280×800.
 
 ---
 
