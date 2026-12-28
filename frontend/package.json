@@ -16,7 +16,7 @@
     "knip": "knip --no-progress"
   },
   "volta": {
-    "node": "26.15.0"
+    "node": "26.15.1"
   },
   "dependencies": {
     "@assistant-ui/generative-ui": "0.0.11",
