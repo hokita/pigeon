@@ -82,6 +82,22 @@ describe('get_ui_guide examples', () => {
     )
   })
 
+  it('says PriceHistory already shows the name, shop, price and change', () => {
+    const guide = uiGuideText([])
+    expect(guide).toContain(
+      "- PriceHistory already shows the product's name, shop, current price and change since the previous check; don't repeat them in a Table or Facts."
+    )
+    expect(guide).toContain(
+      "- PriceHistory: The product's name, shop link, current price and change since the previous check, above a line chart of its price history"
+    )
+  })
+
+  it('the priceWatch example leaves name, price and change to PriceHistory', () => {
+    const all = nodes(rootOf(GUIDE_EXAMPLES.priceWatch))
+    expect(all.some((n) => n._type === 'PriceHistory')).toBe(true)
+    expect(all.filter((n) => n._type === 'Table' || n._type === 'Fact')).toEqual([])
+  })
+
   it('leaves refused types out of the types in use', () => {
     expect(uiGuideText(['news', 'note', 'research', 'misc'])).toContain(
       '- Item types already in use: news, research.'
@@ -118,5 +134,10 @@ describe('the sample price-drop item follows the guide', () => {
 
   it('has no Badge restating the price delta', () => {
     expect(nodes(root).filter((n) => n._type === 'Badge')).toEqual([])
+  })
+
+  it('leaves name, price and change to PriceHistory instead of a Table or Facts', () => {
+    expect(nodes(root).some((n) => n._type === 'PriceHistory')).toBe(true)
+    expect(nodes(root).filter((n) => n._type === 'Table' || n._type === 'Fact')).toEqual([])
   })
 })

@@ -27,7 +27,7 @@ export const ALLOWED_TYPES: readonly string[] = [
 ]
 
 const PRICE_HISTORY_DESCRIPTION =
-  "A line chart of one product's price history, drawn by pigeon from its recorded observations. " +
+  "The product's name, shop link, current price and change since the previous check, above a line chart of its price history, all drawn by pigeon from its recorded observations. " +
   "Set `product` to that product's productKey or url from this item's products. Never put prices here."
 
 type Check = (props: Record<string, unknown>, ctx: z.RefinementCtx) => void

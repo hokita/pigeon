@@ -4,8 +4,10 @@ import { loadFixture, type Fixture } from '../testing/fixtures.js'
 
 const now = new Date('2026-11-15T03:00:00Z')
 
-function priceHistoryIndex(raw: Fixture, title: string) {
-  const at = raw.ui.root.children.findIndex((c) => c._type === 'PriceHistory' && c.title === title)
+function priceHistoryIndex(raw: Fixture, product: string) {
+  const at = raw.ui.root.children.findIndex(
+    (c) => c._type === 'PriceHistory' && c.product === product
+  )
   expect(at).toBeGreaterThanOrEqual(0)
   return at
 }
@@ -82,7 +84,7 @@ describe('parseFeedItemInput', () => {
 
   it('PriceHistory must name a product of this item', () => {
     const raw = loadFixture('sample-price-drop')
-    const at = priceHistoryIndex(raw, 'WH-2000')
+    const at = priceHistoryIndex(raw, 'sku:wh-2000')
     raw.ui.root.children[at].product = 'sku:other'
     const res = parsed(raw)
     expect(res.ui).toEqual({
@@ -95,8 +97,9 @@ describe('parseFeedItemInput', () => {
 
   it('PriceHistory may name a tracking-param variant of a product url', () => {
     const raw = loadFixture('sample-price-drop')
-    raw.ui.root.children[priceHistoryIndex(raw, 'EAR-7')].product =
-      'https://shop.example.net/item/ear-7?utm_campaign=x'
+    raw.ui.root.children[
+      priceHistoryIndex(raw, 'https://shop.example.net/item/ear-7?ref=feed')
+    ].product = 'https://shop.example.net/item/ear-7?utm_campaign=x'
     expect(parsed(raw).ui.status).toBe('valid')
   })
 
