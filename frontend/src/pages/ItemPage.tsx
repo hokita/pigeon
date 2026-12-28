@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { SignOutButton } from '../components/SignOutButton'
 import { api } from '../api'
 import ItemRenderer from '../components/ItemRenderer'
@@ -110,14 +110,21 @@ function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
   )
 }
 
+export type ItemReader = {
+  onRead: (id: string) => void
+  onTrashed: (id: string) => void
+}
+
 export default function ItemPage({
   id,
   feed = { page: 'feed' },
+  reader,
   navigate,
   onSignOut,
 }: {
   id: string
   feed?: FeedRoute
+  reader?: ItemReader
   navigate: (route: Route) => void
   onSignOut: () => void
 }) {
@@ -152,11 +159,17 @@ export default function ItemPage({
     }
   }
 
-  const pull = usePullToRefresh(refresh)
+  const pull = usePullToRefresh(refresh, { enabled: !reader })
+  const latestReader = useRef(reader)
+
+  useLayoutEffect(() => {
+    latestReader.current = reader
+  }, [reader])
 
   useEffect(() => {
     if (state.status === 'ready' && state.data.item.unread) {
       api.markRead(id).catch(() => undefined)
+      latestReader.current?.onRead(id)
     }
   }, [state, id])
 
@@ -169,19 +182,8 @@ export default function ItemPage({
     navigate(feed)
   }
 
-  return (
-    <main className="max-w-3xl mx-auto px-4 py-6">
-      <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
-      <div className="flex items-center justify-between gap-2">
-        <a
-          href={routePath(feed)}
-          onClick={back}
-          className="text-sm text-muted-foreground no-underline"
-        >
-          ← Feed
-        </a>
-        <SignOutButton onSignOut={onSignOut} />
-      </div>
+  const content = (
+    <>
       {state.status === 'ready' && refreshFailed && (
         <div role="alert" className="mt-4">
           <p>Couldn&apos;t refresh this item.</p>
@@ -225,6 +227,7 @@ export default function ItemPage({
           <DeleteControl
             onDelete={async () => {
               await api.deleteItem(id)
+              reader?.onTrashed(id)
               navigate(feed)
             }}
           />
@@ -234,6 +237,25 @@ export default function ItemPage({
           <Sources sources={state.data.item.content.sources} />
         </>
       )}
+    </>
+  )
+
+  if (reader) return <div className="max-w-3xl px-10 py-6">{content}</div>
+
+  return (
+    <main className="max-w-3xl mx-auto px-4 py-6">
+      <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
+      <div className="flex items-center justify-between gap-2">
+        <a
+          href={routePath(feed)}
+          onClick={back}
+          className="text-sm text-muted-foreground no-underline"
+        >
+          ← Feed
+        </a>
+        <SignOutButton onSignOut={onSignOut} />
+      </div>
+      {content}
     </main>
   )
 }
