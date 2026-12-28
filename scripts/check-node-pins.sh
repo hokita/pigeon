@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-expected="${1:-26.15.0}"
+expected="${1:-26.15.1}"
 cd "$(dirname "$0")/.."
 shopt -s nullglob
 
