@@ -38,20 +38,10 @@ export const GUIDE_EXAMPLES = {
       gap: 4,
       children: [
         {
-          _type: 'Row',
-          gap: 4,
-          children: [
-            { _type: 'Fact', label: 'Now', value: '¥32,800' },
-            {
-              _type: 'Fact',
-              label: 'List price',
-              value: '¥39,600',
-              delta: '-17.2%',
-              trend: 'down',
-            },
-          ],
+          _type: 'Markdown',
+          value: 'What moved and what it means for the owner, in your own words.',
         },
-        { _type: 'PriceHistory', product: 'sku:wh-2000', title: 'WH-2000' },
+        { _type: 'PriceHistory', product: 'sku:wh-2000' },
       ],
     },
   },
@@ -173,6 +163,7 @@ export function uiGuideText(existingTypes: string[]): string {
     '',
     '## Rules',
     "- Never put past prices in a Chart; use PriceHistory with the product's productKey or url — pigeon draws it from recorded observations.",
+    "- PriceHistory already shows the product's name, shop, current price and change since the previous check; don't repeat them in a Table or Facts.",
     '- Prices are whole yen (JPY). Send productKey when the page shows a stable product code (SKU, JAN, model number).',
     '- Keep what the sources say and your own analysis in separate blocks. Put your analysis in an Alert titled "Muse\'s take".',
     "- You don't need Citation nodes: pigeon lists content.sources on the page when there are any.",

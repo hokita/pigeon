@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react'
+import { changeToneClass, signedPercent } from './priceChange'
 import { formatPrice, formatRowDate, typeLabel } from '../format'
 import { Highlight } from '../search/highlight'
 import type { Route } from '../router'
@@ -62,11 +63,8 @@ export function FeedRow({
             <p className="mt-1 mb-0 text-sm [overflow-wrap:anywhere]">
               {product.name} · {formatPrice(product.price)}
               {product.change && product.change.percent !== 0 && (
-                <span
-                  className={`ml-2 font-medium ${product.change.percent < 0 ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}
-                >
-                  {product.change.percent < 0 ? '−' : '+'}
-                  {Math.abs(product.change.percent)}%
+                <span className={`ml-2 font-medium ${changeToneClass(product.change)}`}>
+                  {signedPercent(product.change)}
                 </span>
               )}
             </p>

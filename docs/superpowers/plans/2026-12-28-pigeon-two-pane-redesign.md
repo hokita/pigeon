@@ -170,6 +170,16 @@ Screenshots: news and price items at 1280 (reader) and 390 (page), light and dar
 
 `PriceHistory` (pigeon's own registry component, `frontend/src/generative-ui/PriceHistory.tsx:15-41`) renders one block per product: product name; shop link (the product's `url` through `safeLinkUrl`, labelled with `retailer`); current price (24px, right); change line `−17.2% from ¥39,600` in green or red, or `No change`; then the `PriceChart`. The figcaption "N price checks recorded by pigeon" stays below the chart. The other nodes Muse writes (Fact, Table, Image) render unchanged (D8). The step adds a line to Muse's UI guide (`backend/src/mcp/guide.ts`): `PriceHistory` already shows the name, shop, price and change, so the layout shouldn't repeat them in a Table or Facts. The sample fixture is updated to follow it, as #43 did.
 
+As built:
+- The heading is `PriceProductHeader.tsx`, placed above the chart. It uses a two-column grid, so a long name wraps and the price stays on the right on phones.
+- The change is `product.change` (since the previous check, the same number the feed row shows). The previous price is `price − change.amount`. An amount of 0 reads `No change`. Without a `change` (first check) there is no line.
+- Green/red and the signed percent come from `components/priceChange.ts`, which `FeedRow` now shares.
+- An unsafe product URL shows the shop name without a link. The `title` prop still overrides the product name.
+- A product with a single check shows the header above the existing "First price check" Fact.
+- The caption drops the product name ("2 price checks recorded by pigeon"), because the heading now shows it.
+- The `PriceHistory` description Muse sees in the guide now says what it shows. The guide's priceWatch example becomes Markdown + `PriceHistory`.
+- The sample fixture becomes Markdown + two `PriceHistory` nodes with no `title`. The Image, the Now/List price Facts and the Table are gone, matching the design page's mockup.
+
 Tests, each written first: `PriceHistory.test.tsx` covers the block for a drop, a rise, no change, a product without a `retailer` (no shop link) and an unsafe URL (no link). The guide test checks the new line. The fixture test checks there is no price Table next to `PriceHistory`.
 
 Screenshots: price item at 1280 and 390, light and dark.

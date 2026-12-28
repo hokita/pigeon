@@ -5,6 +5,7 @@ import {
   type GenerativeUILibrary,
 } from '@assistant-ui/generative-ui/react'
 import { PriceChart } from './PriceChart'
+import { PriceProductHeader } from './PriceProductHeader'
 import { PriceHistoryContext } from './priceHistoryContext'
 import { resolveProduct } from './canonicalUrl'
 import { formatPrice, shortDate } from '../format'
@@ -16,25 +17,32 @@ export function PriceHistory({ product, title }: { product: string; title?: stri
   const { products, priceHistories } = use(PriceHistoryContext)
   const id = resolveProduct(product, products)
   const points = id ? (priceHistories[id] ?? []) : []
-  if (!id || points.length === 0) return null
-  const name = title ?? products.find((p) => p.productId === id)?.name ?? ''
+  const tracked = products.find((p) => p.productId === id)
+  if (!tracked || points.length === 0) return null
+  const header = <PriceProductHeader product={tracked} name={title ?? tracked.name} />
   if (points.length === 1) {
-    return renderGenerativeUI(
-      {
-        $type: 'Fact',
-        label: 'First price check',
-        value: `${formatPrice(points[0].price)} on ${shortDate(points[0].observedAt)}`,
-      },
-      factOnly
+    return (
+      <div>
+        {header}
+        {renderGenerativeUI(
+          {
+            $type: 'Fact',
+            label: 'First price check',
+            value: `${formatPrice(points[0].price)} on ${shortDate(points[0].observedAt)}`,
+          },
+          factOnly
+        )}
+      </div>
     )
   }
   return (
     <figure className="m-0">
+      {header}
       <PriceChart
         points={points.map((p) => ({ label: shortDate(p.observedAt), price: p.price }))}
       />
       <figcaption className="text-sm text-muted-foreground mt-1">
-        {name} · {points.length} price checks recorded by pigeon
+        {points.length} price checks recorded by pigeon
       </figcaption>
     </figure>
   )

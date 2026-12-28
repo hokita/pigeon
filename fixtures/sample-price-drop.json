@@ -44,77 +44,16 @@
       "gap": 4,
       "children": [
         {
-          "_type": "Row",
-          "gap": 4,
-          "align": "center",
-          "children": [
-            {
-              "_type": "Image",
-              "src": "https://images.example.com/wh-2000.jpg",
-              "alt": "WH-2000 headphones in black",
-              "size": "md"
-            },
-            {
-              "_type": "Col",
-              "gap": 2,
-              "children": [
-                {
-                  "_type": "Fact",
-                  "label": "Now",
-                  "value": "¥32,800"
-                },
-                {
-                  "_type": "Fact",
-                  "label": "List price",
-                  "value": "¥39,600",
-                  "delta": "-17.2%",
-                  "trend": "down",
-                  "upIsGood": false
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "_type": "PriceHistory",
-          "product": "sku:wh-2000",
-          "title": "WH-2000"
-        },
-        {
-          "_type": "PriceHistory",
-          "product": "https://shop.example.net/item/ear-7?ref=feed",
-          "title": "EAR-7"
-        },
-        {
-          "_type": "Table",
-          "columns": [
-            {
-              "label": "Product"
-            },
-            {
-              "label": "Price",
-              "align": "end"
-            },
-            {
-              "label": "Shop"
-            }
-          ],
-          "rows": [
-            [
-              "WH-2000",
-              "¥32,800",
-              "Shop Example"
-            ],
-            [
-              "EAR-7",
-              "¥14,980",
-              "Example Net Store"
-            ]
-          ]
-        },
-        {
           "_type": "Markdown",
           "value": "The WH-2000 is at its lowest price seen so far. The EAR-7 hasn't moved."
+        },
+        {
+          "_type": "PriceHistory",
+          "product": "sku:wh-2000"
+        },
+        {
+          "_type": "PriceHistory",
+          "product": "https://shop.example.net/item/ear-7?ref=feed"
         }
       ]
     }
