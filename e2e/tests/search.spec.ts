@@ -58,7 +58,7 @@ test('search finds items by write-up text and by Japanese title, with filters', 
 
   await card(page, japanese).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(japanese)
-  await page.getByRole('link', { name: '← Feed' }).click()
+  await page.getByRole('link', { name: 'Feed', exact: true }).click()
   await expect(page).toHaveURL(/[?&]q=/)
   await expect(page).toHaveURL(/type=price-watch/)
   await expect(searchBox(page)).toHaveValue(q)

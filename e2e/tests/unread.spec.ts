@@ -19,7 +19,7 @@ test('an item Muse saved is unread until its page is opened', async ({ page }) =
   await expect(card(page, viaLink).getByTestId('unread-dot')).toBeVisible()
   await card(page, viaLink).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(viaLink)
-  await page.getByRole('link', { name: '← Feed' }).click()
+  await page.getByRole('link', { name: 'Feed', exact: true }).click()
   await expect(card(page, viaLink)).toBeVisible()
   await expect(card(page, viaLink).getByTestId('unread-dot')).toHaveCount(0)
 
@@ -43,7 +43,7 @@ test('Muse saving the item again makes it unread again', async ({ page }) => {
   await signIn(page)
   await page.goto(new URL(saved.url).pathname)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
-  await page.getByRole('link', { name: '← Feed' }).click()
+  await page.getByRole('link', { name: 'Feed', exact: true }).click()
   await expect(card(page, title)).toBeVisible()
   await expect(card(page, title).getByTestId('unread-dot')).toHaveCount(0)
 

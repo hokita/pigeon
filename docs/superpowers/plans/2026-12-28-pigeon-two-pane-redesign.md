@@ -154,6 +154,12 @@ As built:
 - Meta line: plain text `Written by Muse · News · Nov 15` (uses `formatRowDate`), not a `TypeBadge` pill. Trash rows get the same plain type text, and `TypeBadge.tsx` is deleted when nothing imports it (knip will flag it).
 - e2e: the `'← Feed'` link name changes to `'Feed'` in `unread-filter`, `unread`, `search` and `trash` specs. `trash.spec.ts:25` `'Delete'` becomes `'Move to Trash'`, followed by the confirm.
 
+As built:
+- `MoreMenu` (`frontend/src/components/MoreMenu.tsx`) is the ⋯ menu: `aria-haspopup="menu"`, `aria-expanded`, `role="menu"`/`menuitem`, focus on the first item when it opens, ArrowUp/ArrowDown wrap, Escape returns focus to ⋯, an outside press or Tab closes it. A missing or failed item lists only Sign out.
+- The confirm row moved into `TrashConfirm.tsx` and sits above the title in both layouts, so the menu and the reader button open the same row.
+- The phone bar is a `<header>` outside `<main>`. Its link is `BackToFeedLink`, which the Trash page uses too (deviation: the plan only named the item page; the two links would otherwise differ). The Trash page keeps its visible Sign out (D4: one action, no menu).
+- Trash rows read `Research · Deleted by Muse · 2026/12/28 09:22`. The date keeps the long form because the plan only changed the type.
+
 Tests, each written first: `ItemPage.test.tsx` for the toolbar button, the menu's open/close/Escape/focus return, the plain meta text, and Move to Trash from the menu.
 
 Screenshots: news and price items at 1280 (reader) and 390 (page), light and dark, plus the menu open on the phone.

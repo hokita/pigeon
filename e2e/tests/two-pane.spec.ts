@@ -46,7 +46,7 @@ test('Move to Trash in the reader takes the item out of the list', async ({ page
 
   await row(page, title).click()
   await expect(readerHeading(page)).toHaveText(title)
-  await page.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Move to Trash' }).click()
   await page
     .getByRole('group', { name: 'Move to Trash?' })
     .getByRole('button', { name: 'Move to Trash' })

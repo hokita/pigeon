@@ -30,7 +30,7 @@ describe('TrashPage', () => {
   it('puts Sign out in the row with the link back to the feed', async () => {
     listTrash.mockResolvedValue([])
     render(<TrashPage navigate={navigate} onSignOut={onSignOut} />)
-    const row = screen.getByRole('link', { name: '← Feed' }).parentElement!
+    const row = screen.getByRole('link', { name: 'Feed' }).parentElement!
     fireEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
     expect(onSignOut).toHaveBeenCalledTimes(1)
     await screen.findByText('Items stay here until you restore them.')
@@ -42,7 +42,7 @@ describe('TrashPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Trash' })).toBeInTheDocument()
     const [a, b] = await screen.findAllByRole('listitem')
     expect(a).toHaveTextContent('Title i_a')
-    expect(a).toHaveTextContent('Deleted by Muse')
+    expect(a).toHaveTextContent('News · Deleted by Muse · 2026/11/20 12:00')
     expect(a.querySelector('time')).toHaveAttribute('datetime', '2026-11-20T03:00:00.000Z')
     expect(b).toHaveTextContent('Deleted by you')
     expect(within(a).queryByRole('link')).toBeNull()
@@ -93,7 +93,7 @@ describe('TrashPage', () => {
   it('the Feed link goes back to the feed', async () => {
     listTrash.mockResolvedValue([])
     render(<TrashPage navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(screen.getByRole('link', { name: '← Feed' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Feed' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed' })
   })
 })

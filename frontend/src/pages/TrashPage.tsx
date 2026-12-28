@@ -1,8 +1,8 @@
 import { useEffect, useState, type MouseEvent } from 'react'
+import { BackToFeedLink } from '../components/BackToFeedLink'
 import { SignOutButton } from '../components/SignOutButton'
 import { api } from '../api'
-import { TypeBadge } from '../components/TypeBadge'
-import { formatDate } from '../format'
+import { formatDate, typeLabel } from '../format'
 import type { Route } from '../router'
 import type { TrashItem } from '../types'
 import { BUTTON_CLASS } from '../components/buttonClass'
@@ -28,10 +28,8 @@ function TrashRow({ item, onRestored }: { item: TrashItem; onRestored: () => voi
   return (
     <li className="rounded-box border border-border p-4">
       <p className="m-0 font-semibold break-words">{item.title}</p>
-      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mt-1 mb-3">
-        <TypeBadge type={item.type} />
-        <span>Deleted by {item.trashedBy === 'muse' ? 'Muse' : 'you'}</span>
-        <span aria-hidden="true">·</span>
+      <p className="text-sm text-muted-foreground mt-1 mb-3">
+        {`${typeLabel(item.type)} · Deleted by ${item.trashedBy === 'muse' ? 'Muse' : 'you'} · `}
         <time dateTime={item.trashedAt}>{formatDate(item.trashedAt)}</time>
       </p>
       <button type="button" onClick={() => void restore()} disabled={busy} className={BUTTON_CLASS}>
@@ -84,9 +82,7 @@ export default function TrashPage({
   return (
     <main className="max-w-3xl mx-auto px-4 py-6">
       <div className="flex items-center justify-between gap-2">
-        <a href="/" onClick={back} className="text-sm text-muted-foreground no-underline">
-          ← Feed
-        </a>
+        <BackToFeedLink href="/" onClick={back} />
         <SignOutButton onSignOut={onSignOut} />
       </div>
       <h1 className="text-2xl font-bold mt-4 mb-2">Trash</h1>
