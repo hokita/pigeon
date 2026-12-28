@@ -16,6 +16,11 @@ const ID = 'i_0123456789abcdef0123'
 const navigate = vi.fn()
 const onSignOut = vi.fn()
 
+async function askToTrashFromMenu() {
+  fireEvent.click(await screen.findByRole('button', { name: 'More' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move to Trash' }))
+}
+
 function response(over: Partial<ItemResponse['item']> = {}): ItemResponse {
   return {
     item: {
@@ -52,13 +57,21 @@ beforeEach(() => {
 })
 
 describe('ItemPage', () => {
-  it('puts Sign out in the row with the link back to the feed', async () => {
+  it('has a bar with the link back to the feed and a More menu holding Move to Trash and Sign out', async () => {
     getItem.mockResolvedValue(response())
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
-    const row = screen.getByRole('link', { name: '← Feed' }).parentElement!
-    fireEvent.click(within(row).getByRole('button', { name: 'Sign out' }))
+    await screen.findByText('Tree header')
+    const bar = screen.getByRole('banner')
+    expect(within(bar).getByRole('link', { name: 'Feed' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    fireEvent.click(within(bar).getByRole('button', { name: 'More' }))
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+      'Move to Trash',
+      'Sign out',
+    ])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
     expect(onSignOut).toHaveBeenCalledTimes(1)
-    expect(await screen.findByText('Tree header')).toBeInTheDocument()
   })
 
   it('renders the item via ItemRenderer', async () => {
@@ -70,19 +83,24 @@ describe('ItemPage', () => {
     expect(getItem).toHaveBeenCalledWith(ID)
   })
 
-  it('frame shows Written by Muse, the type and the date', async () => {
+  it('frame shows Written by Muse, the type and the short date as one plain line', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T00:00:00Z'))
     getItem.mockResolvedValue(response())
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     const meta = await screen.findByTestId('item-meta')
-    expect(meta).toHaveTextContent('Written by Muse')
-    expect(meta).toHaveTextContent('Research')
-    expect(meta).toHaveTextContent('2026/11/14 12:00')
+    vi.useRealTimers()
+    expect(meta).toHaveTextContent(/^Written by Muse · Research · Nov 14$/)
   })
 
   it('date falls back to createdAt without publishedAt', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T00:00:00Z'))
     getItem.mockResolvedValue(response({ publishedAt: null }))
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
-    expect(await screen.findByTestId('item-meta')).toHaveTextContent('2026/11/15 09:00')
+    const meta = await screen.findByTestId('item-meta')
+    vi.useRealTimers()
+    expect(meta).toHaveTextContent(/Nov 15$/)
   })
 
   it('Sources footer lists every source with title, publisher and rel noopener', async () => {
@@ -162,7 +180,7 @@ describe('ItemPage', () => {
   it('back link navigates to the feed', async () => {
     getItem.mockResolvedValue(response())
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('link', { name: '← Feed' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Feed' }))
     expect(navigate).toHaveBeenCalledWith({ page: 'feed' })
   })
 
@@ -170,7 +188,7 @@ describe('ItemPage', () => {
     getItem.mockResolvedValue(response())
     const feed = { page: 'feed', type: 'news', unread: true } as const
     render(<ItemPage id={ID} feed={feed} navigate={navigate} onSignOut={onSignOut} />)
-    const back = await screen.findByRole('link', { name: '← Feed' })
+    const back = await screen.findByRole('link', { name: 'Feed' })
     expect(back).toHaveAttribute('href', '/?type=news&unread=1')
     fireEvent.click(back)
     expect(navigate).toHaveBeenCalledWith(feed)
@@ -385,7 +403,7 @@ describe('ItemPage delete', () => {
     getItem.mockResolvedValue(response())
     deleteItem.mockResolvedValue(undefined)
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await askToTrashFromMenu()
     expect(deleteItem).not.toHaveBeenCalled()
     const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
     expect(confirm).toHaveTextContent('Move to Trash?')
@@ -399,7 +417,7 @@ describe('ItemPage delete', () => {
     deleteItem.mockResolvedValue(undefined)
     const feed = { page: 'feed', unread: true } as const
     render(<ItemPage id={ID} feed={feed} navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await askToTrashFromMenu()
     const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
     fireEvent.click(within(confirm).getByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(feed))
@@ -408,10 +426,9 @@ describe('ItemPage delete', () => {
   it('Cancel keeps the item', async () => {
     getItem.mockResolvedValue(response())
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await askToTrashFromMenu()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('group', { name: 'Move to Trash?' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
     expect(deleteItem).not.toHaveBeenCalled()
     expect(navigate).not.toHaveBeenCalled()
   })
@@ -420,7 +437,7 @@ describe('ItemPage delete', () => {
     getItem.mockResolvedValue(response())
     deleteItem.mockReturnValue(new Promise(() => undefined))
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await askToTrashFromMenu()
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }))
     expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
@@ -430,18 +447,19 @@ describe('ItemPage delete', () => {
     getItem.mockResolvedValue(response())
     deleteItem.mockRejectedValue(new Error('500'))
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await askToTrashFromMenu()
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't move this item to Trash.")
     expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeEnabled()
     expect(navigate).not.toHaveBeenCalled()
   })
 
-  it('a missing item has no Delete button', async () => {
+  it('a missing item offers only Sign out in the menu', async () => {
     getItem.mockResolvedValue(null)
     render(<ItemPage id={ID} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByText("This item doesn't exist.")
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Sign out'])
   })
 })
 
@@ -454,9 +472,22 @@ describe('ItemPage beside the feed', () => {
     getItem.mockResolvedValue(response())
     render(<ItemPage id={ID} reader={reader} navigate={navigate} onSignOut={onSignOut} />)
     await screen.findByRole('heading', { level: 1, name: 'Heat pumps' })
-    expect(screen.queryByRole('link', { name: '← Feed' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Feed' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
     expect(screen.queryByRole('main')).toBeNull()
+  })
+
+  it('has a Move to Trash button above the title instead of Delete', async () => {
+    getItem.mockResolvedValue(response())
+    render(<ItemPage id={ID} reader={reader} navigate={navigate} onSignOut={onSignOut} />)
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Heat pumps' })
+    const button = screen.getByRole('button', { name: 'Move to Trash' })
+    expect(button.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    fireEvent.click(button)
+    expect(screen.getByRole('group', { name: 'Move to Trash?' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Move to Trash' })).toHaveLength(1)
   })
 
   it('tells the feed when it marks an unread item read', async () => {
@@ -486,7 +517,7 @@ describe('ItemPage beside the feed', () => {
     getItem.mockResolvedValue(response())
     deleteItem.mockResolvedValue(undefined)
     render(<ItemPage id={ID} reader={reader} navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to Trash' }))
     const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
     fireEvent.click(within(confirm).getByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(onTrashed).toHaveBeenCalledWith(ID))
@@ -497,7 +528,7 @@ describe('ItemPage beside the feed', () => {
     getItem.mockResolvedValue(response())
     deleteItem.mockRejectedValue(new Error('offline'))
     render(<ItemPage id={ID} reader={reader} navigate={navigate} onSignOut={onSignOut} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to Trash' }))
     const confirm = screen.getByRole('group', { name: 'Move to Trash?' })
     fireEvent.click(within(confirm).getByRole('button', { name: 'Move to Trash' }))
     await screen.findByText("Couldn't move this item to Trash.")

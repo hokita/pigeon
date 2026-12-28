@@ -22,7 +22,7 @@ test('the Unread toggle lists only unread items and keeps the type', async ({ pa
 
   await card(page, read).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(read)
-  await page.getByRole('link', { name: '← Feed' }).click()
+  await page.getByRole('link', { name: 'Feed', exact: true }).click()
   await expect(card(page, read)).toBeVisible()
 
   await unreadToggle(page).click()
@@ -45,7 +45,7 @@ test('the Unread toggle lists only unread items and keeps the type', async ({ pa
 
   await card(page, viaLink).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(viaLink)
-  await page.getByRole('link', { name: '← Feed' }).click()
+  await page.getByRole('link', { name: 'Feed', exact: true }).click()
   await expect(page).toHaveURL(/type=news/)
   await expect(page).toHaveURL(/unread=1/)
   await expect(unreadToggle(page)).toHaveAttribute('aria-pressed', 'true')

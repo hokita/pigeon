@@ -1,21 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { SignOutButton } from '../components/SignOutButton'
+import { Trash2 } from 'lucide-react'
+import { BackToFeedLink } from '../components/BackToFeedLink'
+import { MoreMenu } from '../components/MoreMenu'
+import { TrashConfirm } from '../components/TrashConfirm'
 import { api } from '../api'
 import ItemRenderer from '../components/ItemRenderer'
-import { TypeBadge } from '../components/TypeBadge'
-import { formatDate } from '../format'
+import { formatRowDate, typeLabel } from '../format'
 import { PullIndicator } from '../pullToRefresh/PullIndicator'
 import { usePullToRefresh } from '../pullToRefresh/usePullToRefresh'
 import { safeLinkUrl } from '../generative-ui/safeUrl'
 import { routePath, type FeedRoute, type Route } from '../router'
 import type { FeedSource, ItemResponse } from '../types'
-import { BUTTON_CLASS, QUIET_BUTTON_CLASS, SMALL_BUTTON_CLASS } from '../components/buttonClass'
+import { BUTTON_CLASS, QUIET_BUTTON_CLASS } from '../components/buttonClass'
 
 type State =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'missing' }
   | { status: 'ready'; data: ItemResponse }
+
+const itemDate = ({ item }: ItemResponse) => item.publishedAt ?? item.createdAt
 
 const show = (data: ItemResponse | null): State =>
   data ? { status: 'ready', data } : { status: 'missing' }
@@ -51,65 +55,6 @@ function Sources({ sources }: { sources: FeedSource[] }) {
   )
 }
 
-function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
-  const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-
-  async function confirm() {
-    setBusy(true)
-    setFailed(false)
-    try {
-      await onDelete()
-    } catch {
-      setFailed(true)
-      setBusy(false)
-    }
-  }
-
-  if (!asking) {
-    return (
-      <button
-        type="button"
-        onClick={() => setAsking(true)}
-        className={`mb-6 ${QUIET_BUTTON_CLASS}`}
-      >
-        Delete
-      </button>
-    )
-  }
-  return (
-    <div
-      role="group"
-      aria-labelledby="delete-question"
-      className="mb-6 flex flex-wrap items-center gap-2 text-sm"
-    >
-      <span id="delete-question">Move to Trash?</span>
-      <button
-        type="button"
-        onClick={() => void confirm()}
-        disabled={busy}
-        className={`font-semibold ${SMALL_BUTTON_CLASS}`}
-      >
-        Move to Trash
-      </button>
-      <button
-        type="button"
-        onClick={() => setAsking(false)}
-        disabled={busy}
-        className={SMALL_BUTTON_CLASS}
-      >
-        Cancel
-      </button>
-      {failed && (
-        <p role="alert" className="w-full m-0">
-          Couldn&apos;t move this item to Trash.
-        </p>
-      )}
-    </div>
-  )
-}
-
 export type ItemReader = {
   onRead: (id: string) => void
   onTrashed: (id: string) => void
@@ -131,6 +76,7 @@ export default function ItemPage({
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [refreshFailed, setRefreshFailed] = useState(false)
+  const [askingTrash, setAskingTrash] = useState(false)
   const generation = useRef(0)
 
   useEffect(() => {
@@ -211,26 +157,35 @@ export default function ItemPage({
       )}
       {state.status === 'ready' && (
         <>
+          {askingTrash && (
+            <div className={reader ? undefined : 'mt-4'}>
+              <TrashConfirm
+                onConfirm={async () => {
+                  await api.deleteItem(id)
+                  reader?.onTrashed(id)
+                  navigate(feed)
+                }}
+                onCancel={() => setAskingTrash(false)}
+              />
+            </div>
+          )}
+          {reader && !askingTrash && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setAskingTrash(true)}
+                className={`inline-flex items-center gap-1.5 ${QUIET_BUTTON_CLASS}`}
+              >
+                <Trash2 aria-hidden="true" className="size-4" />
+                Move to Trash
+              </button>
+            </div>
+          )}
           <h1 className="text-2xl font-bold mt-4 mb-2 break-words">{state.data.item.title}</h1>
-          <p
-            data-testid="item-meta"
-            className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mt-0 mb-6"
-          >
-            <span>Written by Muse</span>
-            <span aria-hidden="true">·</span>
-            <TypeBadge type={state.data.item.type} />
-            <span aria-hidden="true">·</span>
-            <time dateTime={state.data.item.publishedAt ?? state.data.item.createdAt}>
-              {formatDate(state.data.item.publishedAt ?? state.data.item.createdAt)}
-            </time>
+          <p data-testid="item-meta" className="text-sm text-muted-foreground mt-0 mb-6">
+            {`Written by Muse · ${typeLabel(state.data.item.type)} · `}
+            <time dateTime={itemDate(state.data)}>{formatRowDate(itemDate(state.data))}</time>
           </p>
-          <DeleteControl
-            onDelete={async () => {
-              await api.deleteItem(id)
-              reader?.onTrashed(id)
-              navigate(feed)
-            }}
-          />
           <article className="max-w-3xl mx-auto">
             <ItemRenderer response={state.data} />
           </article>
@@ -242,20 +197,23 @@ export default function ItemPage({
 
   if (reader) return <div className="max-w-3xl px-10 py-6">{content}</div>
 
+  const menuItems = [
+    ...(state.status === 'ready'
+      ? [{ label: 'Move to Trash', onSelect: () => setAskingTrash(true) }]
+      : []),
+    { label: 'Sign out', onSelect: onSignOut },
+  ]
+
   return (
-    <main className="max-w-3xl mx-auto px-4 py-6">
-      <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
-      <div className="flex items-center justify-between gap-2">
-        <a
-          href={routePath(feed)}
-          onClick={back}
-          className="text-sm text-muted-foreground no-underline"
-        >
-          ← Feed
-        </a>
-        <SignOutButton onSignOut={onSignOut} />
-      </div>
-      {content}
-    </main>
+    <>
+      <header className="max-w-3xl mx-auto px-4 pt-4 flex items-center justify-between gap-2">
+        <BackToFeedLink href={routePath(feed)} onClick={back} />
+        <MoreMenu items={menuItems} />
+      </header>
+      <main className="max-w-3xl mx-auto px-4 pb-6">
+        <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
+        {content}
+      </main>
+    </>
   )
 }
