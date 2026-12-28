@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { typeLabel } from '../format'
-import { Search, X } from 'lucide-react'
 import { TopBar } from '../components/TopBar'
 import { api } from '../api'
 import { FeedRow } from '../components/FeedRow'
 import { PullIndicator } from '../pullToRefresh/PullIndicator'
 import { usePullToRefresh } from '../pullToRefresh/usePullToRefresh'
-import { MAX_QUERY_LENGTH, type FeedRoute, type Route } from '../router'
-import { MAX_QUERY_TERMS, queryTerms } from '../search/text'
+import { feedRoute, type Route } from '../router'
+import { SearchForm } from '../search/SearchForm'
 import type { FeedItemSummary, ItemType } from '../types'
 import { BUTTON_CLASS } from '../components/buttonClass'
 
@@ -21,13 +20,6 @@ const filterArgs = (type?: string, unread?: boolean, q?: string, cursor?: string
   ...(unread && { unread }),
   ...(q && { q }),
   ...(cursor && { cursor }),
-})
-
-const feedRoute = (type?: string, unread?: boolean, q?: string): FeedRoute => ({
-  page: 'feed',
-  ...(type && { type }),
-  ...(unread && { unread: true }),
-  ...(q && { q }),
 })
 
 const scopeWords = (type?: string, unread?: boolean) =>
@@ -52,8 +44,6 @@ export default function FeedPage({
   navigate: (route: Route) => void
   onSignOut: () => void
 }) {
-  const [draft, setDraft] = useState(q ?? '')
-  const [tooManyWords, setTooManyWords] = useState(false)
   const [state, setState] = useState<State>({ status: 'loading' })
   const [types, setTypes] = useState<ItemType[]>([])
   const [loadingMore, setLoadingMore] = useState(false)
@@ -151,17 +141,6 @@ export default function FeedPage({
     </button>
   )
 
-  function search(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (queryTerms(draft).length > MAX_QUERY_TERMS) {
-      setTooManyWords(true)
-      return
-    }
-    const input = e.currentTarget.elements.namedItem('q')
-    if (input instanceof HTMLInputElement) input.blur()
-    navigate(feedRoute(type, unread, draft.trim()))
-  }
-
   const scope = scopeWords(type, unread)
   const ready = state.status === 'ready' ? state : null
   const count = ready?.items.length ?? 0
@@ -169,44 +148,10 @@ export default function FeedPage({
   return (
     <>
       <TopBar onSignOut={onSignOut}>
-        <form role="search" onSubmit={search} className="relative">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <input
-            name="q"
-            type="search"
-            enterKeyHint="search"
-            aria-label="Search items"
-            placeholder="Search titles and text"
-            maxLength={MAX_QUERY_LENGTH}
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value)
-              setTooManyWords(false)
-            }}
-            className="w-full rounded-full border border-border bg-background py-2 pl-9 pr-10 text-base [&::-webkit-search-cancel-button]:hidden"
-          />
-          {q && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => navigate(feedRoute(type, unread))}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground"
-            >
-              <X aria-hidden="true" className="size-4" />
-            </button>
-          )}
-        </form>
+        <SearchForm feed={feedRoute(type, unread, q)} navigate={navigate} />
       </TopBar>
       <main className="max-w-3xl mx-auto px-4 py-4">
         <PullIndicator distance={pull.distance} refreshing={pull.refreshing} />
-        {tooManyWords && (
-          <p role="alert" className="mt-0 mb-3 text-sm">
-            Use at most {MAX_QUERY_TERMS} words.
-          </p>
-        )}
         <nav aria-label="Filters" className="flex gap-2 overflow-x-auto pb-2 mb-3">
           <button
             type="button"

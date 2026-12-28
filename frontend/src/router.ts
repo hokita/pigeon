@@ -23,6 +23,13 @@ export function parseRoute(pathname: string, search: string): Route {
   }
 }
 
+export const feedRoute = (type?: string, unread?: boolean, q?: string): FeedRoute => ({
+  page: 'feed',
+  ...(type && { type }),
+  ...(unread && { unread: true }),
+  ...(q && { q }),
+})
+
 export function routePath(route: Route): string {
   if (route.page === 'item') return `/items/${route.id}`
   if (route.page === 'trash') return '/trash'
