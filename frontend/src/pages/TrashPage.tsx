@@ -6,8 +6,8 @@ import { formatDate, typeLabel } from '../format'
 import type { Route } from '../router'
 import type { TrashItem } from '../types'
 import { BUTTON_CLASS } from '../components/buttonClass'
-
-type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; items: TrashItem[] }
+import { LoadError } from '../components/LoadError'
+import { useLoad } from '../useLoad'
 
 function TrashRow({ item, onRestored }: { item: TrashItem; onRestored: () => void }) {
   const [busy, setBusy] = useState(false)
@@ -51,33 +51,19 @@ export default function TrashPage({
   navigate: (route: Route) => void
   onSignOut: () => void
 }) {
-  const [state, setState] = useState<State>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const trash = useLoad(api.listTrash)
 
   useEffect(() => {
     document.title = 'Trash · pigeon'
   }, [])
-
-  useEffect(() => {
-    let current = true
-    api.listTrash().then(
-      (items) => current && setState({ status: 'ready', items }),
-      () => current && setState({ status: 'error' })
-    )
-    return () => {
-      current = false
-    }
-  }, [attempt])
 
   const back = (e: MouseEvent) => {
     e.preventDefault()
     navigate({ page: 'feed' })
   }
 
-  const removeRow = (id: string) =>
-    setState((s) =>
-      s.status === 'ready' ? { status: 'ready', items: s.items.filter((i) => i.id !== id) } : s
-    )
+  const removeRow = (id: string) => trash.update((items) => items.filter((i) => i.id !== id))
+  const { state } = trash
 
   return (
     <main className="max-w-3xl mx-auto px-4 py-6">
@@ -91,26 +77,14 @@ export default function TrashPage({
       </p>
       {state.status === 'loading' && <p className="text-muted-foreground">Loading…</p>}
       {state.status === 'error' && (
-        <div role="alert">
-          <p>Couldn&apos;t load the Trash.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setState({ status: 'loading' })
-              setAttempt((n) => n + 1)
-            }}
-            className={BUTTON_CLASS}
-          >
-            Retry
-          </button>
-        </div>
+        <LoadError message="Couldn't load the Trash." onRetry={trash.retry} />
       )}
-      {state.status === 'ready' && state.items.length === 0 && (
+      {state.status === 'ready' && state.data.length === 0 && (
         <p className="text-muted-foreground">Trash is empty.</p>
       )}
-      {state.status === 'ready' && state.items.length > 0 && (
+      {state.status === 'ready' && state.data.length > 0 && (
         <ul className="list-none p-0 m-0 flex flex-col gap-3">
-          {state.items.map((item) => (
+          {state.data.map((item) => (
             <TrashRow key={item.id} item={item} onRestored={() => removeRow(item.id)} />
           ))}
         </ul>
