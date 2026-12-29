@@ -1,28 +1,10 @@
-const TRACKING_PARAMS = new Set([
-  'fbclid',
-  'gclid',
-  'gbraid',
-  'wbraid',
-  'dclid',
-  'msclkid',
-  'yclid',
-  'twclid',
-  'ttclid',
-  'igshid',
-  'mc_cid',
-  'mc_eid',
-  '_ga',
-  '_gl',
-  'ref',
-  'ref_src',
-  'ref_url',
-  'referrer',
-  'spm',
-])
+import { TRACKING_PARAMS } from './trackingParams'
+
+const tracking = new Set(TRACKING_PARAMS)
 
 const isTracking = (name: string) => {
   const lower = name.toLowerCase()
-  return lower.startsWith('utm_') || TRACKING_PARAMS.has(lower)
+  return lower.startsWith('utm_') || tracking.has(lower)
 }
 
 export function canonicalUrl(value: string): string | null {

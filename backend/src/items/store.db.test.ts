@@ -14,10 +14,12 @@ function parse(raw: unknown, now = NOW) {
   return res
 }
 
-async function save(raw: unknown) {
+async function save(raw: unknown, savedAt?: Timestamp) {
   const { value, ui } = parse(raw)
-  return saveFeedItem(value, ui)
+  return saveFeedItem(value, ui, savedAt)
 }
+
+const LATER = Timestamp.fromMillis(Date.now() + 60_000)
 
 function priceItem(day: number, price: number, product: Record<string, unknown> = {}) {
   const raw = loadFixture('sample-price-drop')
@@ -75,8 +77,7 @@ describe('saveFeedItem', () => {
   it('a changed summary with the same dedupeKey updates and keeps createdAt', async () => {
     const first = await save(loadFixture('sample-news'))
     const before = await item(first.id)
-    await new Promise((r) => setTimeout(r, 5))
-    const res = await save({ ...loadFixture('sample-news'), summary: 'Updated summary' })
+    const res = await save({ ...loadFixture('sample-news'), summary: 'Updated summary' }, LATER)
     expect(res.status).toBe('updated')
     const after = await item(first.id)
     expect(after.summary).toBe('Updated summary')
@@ -336,8 +337,7 @@ describe('saving a trashed item', () => {
     await markItemRead(first.id)
     const before = await item(first.id)
     await trashItem(first.id, 'muse', NOW)
-    await new Promise((r) => setTimeout(r, 5))
-    const again = await save({ ...loadFixture('sample-news'), summary: 'Back again' })
+    const again = await save({ ...loadFixture('sample-news'), summary: 'Back again' }, LATER)
     expect(again).toEqual({ id: first.id, status: 'created' })
     const after = await item(first.id)
     expect(after.unread).toBe(true)

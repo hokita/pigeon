@@ -16,7 +16,7 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@playwright/test": "1.65.1",
     "@types/node": "26.6.6",
-    "firebase-tools": "15.36.0",
+    "firebase-tools": "16.0.1",
     "prettier": "3.10.1",
     "typescript": "5.9.3"
   },

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
 import { renderGenerativeUI } from '@assistant-ui/generative-ui/react'
-import { ALLOWED_TYPES, pigeonLibrary } from './library'
+import { ALLOWED_TYPES } from './allowedTypes'
+import { pigeonLibrary } from './library'
 
 const show = (tree: unknown) => render(<>{renderGenerativeUI(tree, pigeonLibrary)}</>)
 

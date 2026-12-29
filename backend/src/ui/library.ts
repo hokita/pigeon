@@ -5,26 +5,7 @@ import {
   type GenerativeUILibrary,
 } from '@assistant-ui/generative-ui/react'
 import { checkImageUrl, checkLinkUrl } from '../urls.js'
-
-export const CONTAINER_TYPES = ['Col', 'Row', 'Card', 'Tabs'] as const
-export const ALLOWED_TYPES: readonly string[] = [
-  ...CONTAINER_TYPES,
-  'Header',
-  'Text',
-  'Caption',
-  'Markdown',
-  'Image',
-  'Divider',
-  'Table',
-  'Chart',
-  'Timeline',
-  'Steps',
-  'Alert',
-  'Citation',
-  'Fact',
-  'Badge',
-  'PriceHistory',
-]
+import { ALLOWED_TYPES } from './allowedTypes.js'
 
 const PRICE_HISTORY_DESCRIPTION =
   "The product's name, shop link, current price and change since the previous check, above a line chart of its price history, all drawn by pigeon from its recorded observations. " +

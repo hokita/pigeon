@@ -26,7 +26,7 @@ import { findDeleteMatches, trashItem, type DeleteMatch } from '../items/trash.j
 import { createUploadToken } from '../images/uploads.js'
 import { createRateLimiter, type RateLimiter } from '../middleware/rateLimit.js'
 import { createMcpRequestHandler, MISSING_UI_HINT, SERVER_INSTRUCTIONS } from './server.js'
-import { ALLOWED_TYPES } from '../ui/library.js'
+import { ALLOWED_TYPES } from '../ui/allowedTypes.js'
 import { loadFixture } from '../testing/fixtures.js'
 
 let limiter: RateLimiter

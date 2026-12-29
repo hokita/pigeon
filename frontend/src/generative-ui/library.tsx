@@ -6,28 +6,7 @@ import {
 import { Markdown } from './Markdown'
 import { safeImageUrl } from './safeUrl'
 import { PriceHistory } from './PriceHistory'
-
-export const ALLOWED_TYPES = [
-  'Col',
-  'Row',
-  'Card',
-  'Tabs',
-  'Header',
-  'Text',
-  'Caption',
-  'Markdown',
-  'Image',
-  'Divider',
-  'Table',
-  'Chart',
-  'Timeline',
-  'Steps',
-  'Alert',
-  'Citation',
-  'Fact',
-  'Badge',
-  'PriceHistory',
-] as const
+import { ALLOWED_TYPES } from './allowedTypes'
 
 const lib = official as GenerativeUILibrary
 const cardShape = (lib.Card.properties as unknown as z.ZodObject).shape
