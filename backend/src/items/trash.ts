@@ -1,9 +1,5 @@
-import {
-  getFirestore,
-  Timestamp,
-  type DocumentData,
-  type DocumentSnapshot,
-} from 'firebase-admin/firestore'
+import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore'
+import { parseItemDoc, parseTrashDoc } from './docs.js'
 import { prepareProducts, prepareTypeCount, productInputFromStored } from './effects.js'
 import { normalizeTitle, tokyoDay } from './input.js'
 import { itemIdFor } from './store.js'
@@ -18,9 +14,6 @@ export type TrashItem = {
   trashedBy: TrashedBy
 }
 
-const storedProductIds = (d: DocumentData): string[] =>
-  (d.products ?? []).map((p: { productId: string }) => p.productId)
-
 export async function trashItem(id: string, by: TrashedBy, now = new Date()): Promise<boolean> {
   const db = getFirestore()
   const itemRef = db.doc(`items/${id}`)
@@ -29,8 +22,10 @@ export async function trashItem(id: string, by: TrashedBy, now = new Date()): Pr
     const item = snap.data()
     if (!item) return false
     const at = Timestamp.fromDate(now)
-    const products = await prepareProducts(tx, id, storedProductIds(item), [], at)
-    const types = await prepareTypeCount(tx, { remove: item.type })
+    const stored = parseItemDoc(item)
+    const productIds = stored.products.map((p) => p.productId)
+    const products = await prepareProducts(tx, id, productIds, [], at)
+    const types = await prepareTypeCount(tx, { remove: stored.type })
     products.commit()
     types.commit()
     tx.delete(itemRef)
@@ -47,6 +42,7 @@ export async function restoreItem(id: string): Promise<boolean> {
     const [trashSnap, itemSnap] = await Promise.all([tx.get(trashRef), tx.get(itemRef)])
     const trashed = trashSnap.data()
     if (!trashed || itemSnap.exists) return false
+    const stored = parseTrashDoc(trashed)
     const item: DocumentData = { ...trashed }
     delete item.trashedAt
     delete item.trashedBy
@@ -54,13 +50,10 @@ export async function restoreItem(id: string): Promise<boolean> {
       tx,
       id,
       [],
-      (item.products ?? []).map(productInputFromStored),
+      stored.products.map(productInputFromStored),
       Timestamp.now()
     )
-    const types = await prepareTypeCount(tx, {
-      add: item.type,
-      lastItemAt: item.updatedAt as Timestamp,
-    })
+    const types = await prepareTypeCount(tx, { add: stored.type, lastItemAt: stored.updatedAt })
     products.commit()
     types.commit()
     tx.set(itemRef, item)
@@ -71,13 +64,16 @@ export async function restoreItem(id: string): Promise<boolean> {
 
 export async function listTrash(): Promise<TrashItem[]> {
   const snap = await getFirestore().collection('trash').orderBy('trashedAt', 'desc').get()
-  return snap.docs.map((d) => ({
-    id: d.id,
-    type: d.get('type'),
-    title: d.get('title'),
-    trashedAt: (d.get('trashedAt') as Timestamp).toDate().toISOString(),
-    trashedBy: d.get('trashedBy'),
-  }))
+  return snap.docs.map((d) => {
+    const trashed = parseTrashDoc(d.data())
+    return {
+      id: d.id,
+      type: trashed.type,
+      title: trashed.title,
+      trashedAt: trashed.trashedAt.toDate().toISOString(),
+      trashedBy: trashed.trashedBy,
+    }
+  })
 }
 
 export type DeleteTarget = { dedupeKey: string } | { title: string; type?: string; day?: string }
@@ -92,14 +88,14 @@ export type DeleteMatch = {
 
 const DAY_SUFFIX = /^\d{4}-\d{2}-\d{2}$/
 
-function matchOf(d: DocumentSnapshot): DeleteMatch {
-  const when = (d.get('publishedAt') ?? d.get('createdAt')) as Timestamp
+function matchOf(id: string, data: DocumentData): DeleteMatch {
+  const d = parseItemDoc(data)
   return {
-    id: d.id,
-    title: d.get('title'),
-    type: d.get('type'),
-    day: tokyoDay(when.toDate()),
-    dedupeKey: d.get('dedupeKey'),
+    id,
+    title: d.title,
+    type: d.type,
+    day: tokyoDay((d.publishedAt ?? d.createdAt).toDate()),
+    dedupeKey: d.dedupeKey,
   }
 }
 
@@ -108,7 +104,8 @@ export async function findDeleteMatches(target: DeleteTarget): Promise<DeleteMat
   const items = db.collection('items')
   if ('dedupeKey' in target) {
     const snap = await items.doc(itemIdFor(target.dedupeKey)).get()
-    return snap.exists ? [matchOf(snap)] : []
+    const data = snap.data()
+    return data ? [matchOf(snap.id, data)] : []
   }
   const types = target.type
     ? [target.type]
@@ -134,7 +131,7 @@ export async function findDeleteMatches(target: DeleteTarget): Promise<DeleteMat
   ])
   const found = new Map<string, DeleteMatch>()
   for (const d of [...byKey.flat(), ...byTitle.docs, ...byTitleKey.docs])
-    found.set(d.id, matchOf(d))
+    found.set(d.id, matchOf(d.id, d.data()))
   return [...found.values()].filter(
     (m) => (!target.type || m.type === target.type) && (!target.day || m.day === target.day)
   )

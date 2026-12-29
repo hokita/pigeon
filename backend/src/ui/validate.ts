@@ -3,7 +3,7 @@ import { ALLOWED_TYPES, CONTAINER_TYPES } from './allowedTypes.js'
 import { propSchema } from './library.js'
 import { MAX_ISSUES, UI_LIMITS } from './limits.js'
 
-type UiChild = UiNode | string | number
+export type UiChild = UiNode | string | number
 export type UiNode = { $type: string; children?: UiChild | UiChild[]; [prop: string]: unknown }
 export type StoredUi = { schemaVersion: 1; root: UiNode }
 export type UiIssue = { path: string; message: string }
@@ -34,8 +34,8 @@ function checkLimits(root: unknown, envelope: unknown): UiIssue | null {
   let nodes = 0
   let images = 0
   const stack: [unknown, number][] = [[root, 1]]
-  while (stack.length > 0) {
-    const [node, depth] = stack.pop()!
+  for (let entry = stack.pop(); entry; entry = stack.pop()) {
+    const [node, depth] = entry
     if (!isObject(node)) continue
     nodes++
     if (depth > UI_LIMITS.maxDepth)
@@ -83,7 +83,7 @@ function normalizeNode(node: unknown, path: string, issues: UiIssue[]): UiChild 
   const parsed = propSchema(type).safeParse(props)
   if (!parsed.success) issues.push(...zodIssues(path, parsed.error))
 
-  const out: UiNode = { $type: type, ...(parsed.success ? (parsed.data as object) : props) }
+  const out: UiNode = { $type: type, ...(parsed.success ? parsed.data : props) }
   if (node.children === undefined) {
     if (type === 'Tabs' && Array.isArray(props.tabs) && props.tabs.length > 0) {
       issues.push({
@@ -104,14 +104,16 @@ function normalizeNode(node: unknown, path: string, issues: UiIssue[]): UiChild 
       message: `Tabs needs one child per tab (${props.tabs.length})`,
     })
   }
-  const children = list.map((child, i) =>
-    normalizeNode(
-      child,
-      Array.isArray(node.children) ? `${path}.children[${i}]` : `${path}.children`,
-      issues
+  const children = list
+    .map((child, i) =>
+      normalizeNode(
+        child,
+        Array.isArray(node.children) ? `${path}.children[${i}]` : `${path}.children`,
+        issues
+      )
     )
-  )
-  out.children = Array.isArray(node.children) ? (children as UiChild[]) : (children[0] as UiChild)
+    .filter((child) => child !== null)
+  out.children = Array.isArray(node.children) ? children : children[0]
   return out
 }
 
@@ -131,7 +133,7 @@ export function validateUiTree(input: unknown): UiValidation {
   const limit = checkLimits(input.root, input)
   if (limit) return { ok: false, issues: [...issues, limit].slice(0, MAX_ISSUES) }
   const root = normalizeNode(input.root, 'root', issues)
-  if (issues.length > 0 || !isObject(root))
+  if (issues.length > 0 || typeof root !== 'object' || root === null)
     return { ok: false, issues: issues.slice(0, MAX_ISSUES) }
-  return { ok: true, ui: { schemaVersion: 1, root: root as UiNode } }
+  return { ok: true, ui: { schemaVersion: 1, root } }
 }

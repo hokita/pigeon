@@ -1,5 +1,7 @@
 import { auth } from './firebase'
-import type { FeedItemSummary, ItemResponse, ItemType, TrashItem } from './types'
+import type { z } from 'zod'
+import { feedPageSchema, itemResponseSchema, trashListSchema, typesSchema } from './apiSchemas'
+import type { ItemResponse } from './types'
 
 class ApiError extends Error {
   constructor(readonly status: number) {
@@ -21,8 +23,10 @@ async function send(path: string, init: { method?: 'POST' | 'DELETE' } = {}): Pr
   return res
 }
 
-async function request<T>(path: string): Promise<T> {
-  return (await send(path)).json()
+async function request<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+  const parsed = schema.safeParse(await (await send(path)).json())
+  if (!parsed.success) throw new ApiError(0)
+  return parsed.data
 }
 
 const marksInFlight = new Set<Promise<unknown>>()
@@ -57,14 +61,12 @@ export const api = {
     if (q) params.set('q', q)
     if (cursor) params.set('cursor', cursor)
     const query = params.toString()
-    return request<{ items: FeedItemSummary[]; nextCursor: string | null; scanned?: number }>(
-      `/api/items${query ? `?${query}` : ''}`
-    )
+    return request(`/api/items${query ? `?${query}` : ''}`, feedPageSchema)
   },
-  listTypes: async () => (await request<{ types: ItemType[] }>('/api/types')).types,
+  listTypes: async () => (await request('/api/types', typesSchema)).types,
   getItem: async (id: string): Promise<ItemResponse | null> => {
     try {
-      return await request<ItemResponse>(`/api/items/${encodeURIComponent(id)}`)
+      return await request(`/api/items/${encodeURIComponent(id)}`, itemResponseSchema)
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) return null
       throw err
@@ -78,7 +80,7 @@ export const api = {
       throw err
     }
   },
-  listTrash: async () => (await request<{ items: TrashItem[] }>('/api/trash')).items,
+  listTrash: async () => (await request('/api/trash', trashListSchema)).items,
   restoreItem: async (id: string): Promise<void> => {
     await send(`/api/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' })
   },

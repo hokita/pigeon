@@ -57,7 +57,8 @@ function treeText(uiJson: unknown): string[] {
     }
   }
   try {
-    walk((JSON.parse(uiJson) as { root?: unknown }).root)
+    const ui: unknown = JSON.parse(uiJson)
+    if (typeof ui === 'object' && ui !== null && 'root' in ui) walk(ui.root)
   } catch {
     return []
   }

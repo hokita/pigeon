@@ -6,12 +6,15 @@ import {
 } from '@assistant-ui/generative-ui/react'
 import { checkImageUrl, checkLinkUrl } from '../urls.js'
 import { ALLOWED_TYPES } from './allowedTypes.js'
+import { objectShape, strictObject } from './officialSchemas.js'
 
 const PRICE_HISTORY_DESCRIPTION =
   "The product's name, shop link, current price and change since the previous check, above a line chart of its price history, all drawn by pigeon from its recorded observations. " +
   "Set `product` to that product's productKey or url from this item's products. Never put prices here."
 
-type Check = (props: Record<string, unknown>, ctx: z.RefinementCtx) => void
+type Props = Record<string, unknown>
+
+type Check = (props: Props, ctx: z.RefinementCtx) => void
 
 const maxString =
   (key: string, max: number): Check =>
@@ -64,7 +67,7 @@ const chartSize: Check = (props, ctx) => {
   const series = props.series
   if (Array.isArray(series)) {
     series.forEach((s, i) => {
-      const data = (s as { data?: unknown })?.data
+      const data = typeof s === 'object' && s !== null && 'data' in s ? s.data : undefined
       if (Array.isArray(data) && data.length > 366) {
         ctx.addIssue({
           code: 'custom',
@@ -92,10 +95,10 @@ const tighter: Record<string, Check[]> = {
   Badge: [maxString('value', 40)],
 }
 
-const officialEntries = official as GenerativeUILibrary
-const cardShape = (officialEntries.Card.properties as unknown as z.ZodObject).shape
+const officialEntries: GenerativeUILibrary = official
+const cardShape = objectShape(officialEntries.Card.properties)
 
-const baseSchemas: Record<string, z.ZodType> = {
+const baseSchemas: Record<string, z.ZodType<Props>> = {
   Card: z.strictObject({ title: cardShape.title, padding: cardShape.padding }),
   PriceHistory: z.strictObject({
     product: z.string().min(1).max(2048),
@@ -103,13 +106,13 @@ const baseSchemas: Record<string, z.ZodType> = {
   }),
 }
 
-function baseSchema(type: string): z.ZodType {
-  return baseSchemas[type] ?? (officialEntries[type].properties as unknown as z.ZodObject).strict()
+function baseSchema(type: string): z.ZodType<Props> {
+  return baseSchemas[type] ?? strictObject(officialEntries[type].properties)
 }
 
-export function propSchema(type: string): z.ZodType {
+export function propSchema(type: string): z.ZodType<Props> {
   return baseSchema(type).superRefine((props, ctx) => {
-    for (const check of tighter[type] ?? []) check(props as Record<string, unknown>, ctx)
+    for (const check of tighter[type] ?? []) check(props, ctx)
   })
 }
 
@@ -123,10 +126,7 @@ export function schemaLibrary(): GenerativeUILibrary {
         render: () => null,
       }
     } else {
-      lib[type] = {
-        ...officialEntries[type],
-        properties: baseSchema(type),
-      } as GenerativeUILibrary[string]
+      lib[type] = { ...officialEntries[type], properties: baseSchema(type) }
     }
   }
   return lib
