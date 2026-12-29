@@ -45,7 +45,7 @@ const timestamp = z.instanceof(Timestamp)
 const storedItem = z.looseObject({
   type: z.string(),
   summary: z.string(),
-  unread: z.boolean(),
+  unread: z.boolean().optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
   publishedAt: timestamp.nullable(),
