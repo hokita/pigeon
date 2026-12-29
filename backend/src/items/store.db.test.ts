@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { z } from 'zod'
 import { itemIdFor, markItemRead, saveFeedItem } from './store.js'
 import { trashItem } from './trash.js'
 import { parseFeedItemInput } from './input.js'
@@ -40,9 +41,31 @@ function priceItem(day: number, price: number, product: Record<string, unknown> 
 }
 
 const pidOf = (raw: unknown) => parse(raw).value.products[0].productId
+const timestamp = z.instanceof(Timestamp)
+const storedItem = z.looseObject({
+  type: z.string(),
+  summary: z.string(),
+  unread: z.boolean().optional(),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  publishedAt: timestamp.nullable(),
+  uiJson: z.string().nullable(),
+  content: z.object({
+    markdown: z.string(),
+    sources: z.array(z.looseObject({ title: z.string() })),
+  }),
+  products: z.array(
+    z.looseObject({
+      productId: z.string(),
+      change: z.object({ amount: z.number(), percent: z.number() }).optional(),
+    })
+  ),
+})
+const storedUi = z.looseObject({ root: z.looseObject({ $type: z.string() }) })
+
 const item = async (id: string) => {
-  const data = (await db().doc(`items/${id}`).get()).data()!
-  return { ...data, ui: data.uiJson === null ? null : JSON.parse(data.uiJson) }
+  const doc = storedItem.parse((await db().doc(`items/${id}`).get()).data())
+  return { ...doc, ui: doc.uiJson === null ? null : storedUi.parse(JSON.parse(doc.uiJson)) }
 }
 const product = async (pid: string) => (await db().doc(`products/${pid}`).get()).data()
 const observations = async (pid: string) =>
@@ -61,7 +84,7 @@ describe('saveFeedItem', () => {
       origin: 'mcp',
       products: [],
     })
-    expect(doc.ui.root.$type).toBe('Col')
+    expect(doc.ui?.root.$type).toBe('Col')
     expect(doc.createdAt.isEqual(doc.updatedAt)).toBe(true)
     expect(doc.publishedAt).toBeInstanceOf(Timestamp)
   })
