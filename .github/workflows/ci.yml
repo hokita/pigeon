@@ -82,6 +82,10 @@ jobs:
         working-directory: backend
         run: npx tsc --noEmit
 
+      - name: Type check tests
+        working-directory: backend
+        run: npx tsc -p tsconfig.test.json
+
       - name: Unused code (knip)
         working-directory: backend
         run: npm run knip
