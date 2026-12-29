@@ -81,6 +81,11 @@ describe('api', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
+  it('a response that does not match its schema fails like any API error', async () => {
+    mockFetch.mockResolvedValue(ok({ types: [{ count: 1 }] }))
+    await expect(api.listTypes()).rejects.toThrow('API error: 0')
+  })
+
   it('markRead POSTs with the bearer token', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
