@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore'
 import { normalizeTitle, type FeedItemInput, type UiResult } from './input.js'
-import { prepareProducts, prepareTypeCount, type Observation } from './effects.js'
+import { parseItemDoc, type Observation } from './docs.js'
+import { prepareProducts, prepareTypeCount } from './effects.js'
 
 export type SaveStatus = 'created' | 'updated' | 'unchanged'
 export type PriceChange = { amount: number; percent: number }
@@ -12,8 +13,10 @@ export function itemIdFor(dedupeKey: string): string {
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
-function changeFor(obs: Observation[], mine: Observation): PriceChange | undefined {
-  let previous: Observation | undefined
+type PricedAt = Pick<Observation, 'itemId' | 'price' | 'observedAt'>
+
+function changeFor(obs: Observation[], mine: PricedAt): PriceChange | undefined {
+  let previous: PricedAt | undefined
   for (const o of obs) {
     if (o.itemId === mine.itemId || o.observedAt.toMillis() >= mine.observedAt.toMillis()) continue
     if (!previous || o.observedAt.toMillis() > previous.observedAt.toMillis()) previous = o
@@ -33,16 +36,14 @@ export async function saveFeedItem(
   const itemRef = db.doc(`items/${id}`)
 
   const status = await db.runTransaction(async (tx): Promise<SaveStatus> => {
-    const existingSnap = await tx.get(itemRef)
-    const existing = existingSnap.data()
+    const existingData = (await tx.get(itemRef)).data()
+    const existing = existingData ? parseItemDoc(existingData) : undefined
     if (existing && existing.contentHash === input.contentHash) return 'unchanged'
 
-    const oldIds: string[] = (existing?.products ?? []).map(
-      (p: { productId: string }) => p.productId
-    )
+    const oldIds = (existing?.products ?? []).map((p) => p.productId)
     const products = await prepareProducts(tx, id, oldIds, input.products, now)
     const types = await prepareTypeCount(tx, {
-      remove: existing?.type as string | undefined,
+      remove: existing?.type,
       add: input.type,
       lastItemAt: now,
     })
@@ -52,7 +53,7 @@ export async function saveFeedItem(
         itemId: id,
         price: p.price,
         observedAt: Timestamp.fromDate(p.observedAt),
-      } as Observation)
+      })
       return {
         productId: p.productId,
         ...(p.productKey && { productKey: p.productKey }),
@@ -85,7 +86,7 @@ export async function saveFeedItem(
       dedupeKey: input.dedupeKey,
       contentHash: input.contentHash,
       publishedAt: input.publishedAt ? Timestamp.fromDate(input.publishedAt) : null,
-      createdAt: (existing?.createdAt as Timestamp | undefined) ?? now,
+      createdAt: existing?.createdAt ?? now,
       updatedAt: now,
       origin: 'mcp',
       unread: true,

@@ -4,15 +4,8 @@ import {
   type DocumentData,
   type Transaction,
 } from 'firebase-admin/firestore'
+import { parseObservation, parseTypeDoc, type Observation, type StoredProduct } from './docs.js'
 import type { FeedProductInput } from './input.js'
-
-export type Observation = {
-  itemId: string
-  price: number
-  observedAt: Timestamp
-  createdAt: Timestamp
-  sourceUrl: string
-}
 
 function productFields(p: FeedProductInput): DocumentData {
   return {
@@ -25,7 +18,7 @@ function productFields(p: FeedProductInput): DocumentData {
   }
 }
 
-export function productInputFromStored(p: DocumentData): FeedProductInput {
+export function productInputFromStored(p: StoredProduct): FeedProductInput {
   return {
     productId: p.productId,
     ...(p.productKey && { productKey: p.productKey }),
@@ -36,7 +29,7 @@ export function productInputFromStored(p: DocumentData): FeedProductInput {
     ...(p.listPrice !== undefined && { listPrice: p.listPrice }),
     ...(p.imageUrl && { imageUrl: p.imageUrl }),
     ...(p.retailer && { retailer: p.retailer }),
-    observedAt: (p.observedAt as Timestamp).toDate(),
+    observedAt: p.observedAt.toDate(),
   }
 }
 
@@ -54,11 +47,9 @@ export async function prepareProducts(
   const obsSnaps = await Promise.all(
     touched.map((pid) => tx.get(db.collection(`products/${pid}/observations`)))
   )
+  const observations = obsSnaps.map((snap) => snap.docs.map((d) => parseObservation(d.data())))
   const others = new Map(
-    touched.map((pid, i) => [
-      pid,
-      obsSnaps[i].docs.map((d) => d.data() as Observation).filter((o) => o.itemId !== itemId),
-    ])
+    touched.map((pid, i) => [pid, observations[i].filter((o) => o.itemId !== itemId)])
   )
 
   function commit() {
@@ -72,9 +63,7 @@ export async function prepareProducts(
         price: p.price,
         observedAt: Timestamp.fromDate(p.observedAt),
         sourceUrl: p.url,
-        createdAt:
-          (obsSnaps[i].docs.find((d) => d.id === itemId)?.get('createdAt') as
-            Timestamp | undefined) ?? now,
+        createdAt: observations[i].find((o) => o.itemId === itemId)?.createdAt ?? now,
       }
       const theirs = others.get(pid) ?? []
       const all = mine ? [...theirs, mine] : theirs
@@ -106,7 +95,11 @@ export async function prepareTypeCount(
   const snaps = new Map(
     await Promise.all(typeIds.map(async (t) => [t, await tx.get(db.doc(`types/${t}`))] as const))
   )
-  const count = (t: string) => (snaps.get(t)?.get('count') as number | undefined) ?? 0
+  const stored = (t: string) => {
+    const data = snaps.get(t)?.data()
+    return data ? parseTypeDoc(data) : undefined
+  }
+  const count = (t: string) => stored(t)?.count ?? 0
 
   function commit() {
     const { remove, add, lastItemAt } = change
@@ -116,7 +109,7 @@ export async function prepareTypeCount(
       else tx.update(db.doc(`types/${remove}`), { count: left })
     }
     if (!add) return
-    const existing = snaps.get(add)?.get('lastItemAt') as Timestamp | undefined
+    const existing = stored(add)?.lastItemAt
     const latest =
       existing && (!lastItemAt || existing.toMillis() > lastItemAt.toMillis())
         ? existing

@@ -40,11 +40,11 @@ function parseListQuery(query: Request['query']) {
   if (terms === null) return { error: 'Invalid q' }
   return {
     opts: {
-      ...(type !== undefined && { type: type as string }),
+      ...(typeof type === 'string' && { type }),
       ...(unread === '1' && { unread: true }),
       ...(terms && { terms }),
       limit: n,
-      ...(cursor !== undefined && { cursor: cursor as string }),
+      ...(typeof cursor === 'string' && { cursor }),
     },
   }
 }

@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { canonicalUrl, checkImageUrl, checkLinkUrl, productIdFor } from '../urls.js'
-import { validateUiTree, type StoredUi, type UiIssue, type UiNode } from '../ui/validate.js'
+import {
+  validateUiTree,
+  type StoredUi,
+  type UiChild,
+  type UiIssue,
+  type UiNode,
+} from '../ui/validate.js'
 
 const TYPE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 const KEY_PATTERN = /^[A-Za-z0-9:._/-]{1,200}$/
@@ -181,7 +187,7 @@ export function defaultDedupeKey(
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
   if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
+    const entries = Object.entries(value)
       .filter(([, v]) => v !== undefined)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`).join(',')}}`
@@ -222,9 +228,8 @@ function priceHistoryIssues(root: UiNode, products: FeedProductInput[]): UiIssue
       }
     })
   const issues: UiIssue[] = []
-  const walk = (node: unknown, path: string) => {
-    if (!node || typeof node !== 'object') return
-    const n = node as UiNode
+  const walk = (n: UiChild, path: string) => {
+    if (typeof n !== 'object') return
     if (n.$type === 'PriceHistory' && !matches(String(n.product))) {
       issues.push({ path, message: 'PriceHistory product not found in products' })
     }

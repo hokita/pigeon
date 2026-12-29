@@ -1,55 +1,20 @@
-type PriceChange = { amount: number; percent: number }
+import type { z } from 'zod'
+import type {
+  feedItemDetailSchema,
+  feedItemSummarySchema,
+  feedProductSchema,
+  feedSourceSchema,
+  itemResponseSchema,
+  itemTypeSchema,
+  pricePointSchema,
+  trashItemSchema,
+} from './apiSchemas'
 
-export type PricePoint = { observedAt: string; price: number }
-
-type FeedProductSummary = { name: string; price: number; change?: PriceChange }
-
-export type FeedItemSummary = {
-  id: string
-  type: string
-  title: string
-  summary: string
-  createdAt: string
-  publishedAt: string | null
-  unread: boolean
-  products: FeedProductSummary[]
-  snippet?: string
-}
-
-export type FeedProduct = {
-  productId: string
-  productKey?: string
-  name: string
-  url: string
-  canonicalUrl: string
-  price: number
-  listPrice?: number
-  imageUrl?: string
-  retailer?: string
-  observedAt: string
-  change?: PriceChange
-}
-
-export type FeedSource = { title: string; url?: string; publisher?: string; publishedAt?: string }
-
-type StoredUi = { schemaVersion: number; root: unknown }
-
-export type FeedItemDetail = Omit<FeedItemSummary, 'products'> & {
-  updatedAt: string
-  content: { markdown: string; sources: FeedSource[] }
-  ui: StoredUi | null
-  uiStatus: 'valid' | 'invalid' | 'missing'
-  products: FeedProduct[]
-}
-
-export type ItemResponse = { item: FeedItemDetail; priceHistories: Record<string, PricePoint[]> }
-
-export type ItemType = { type: string; count: number; lastItemAt: string }
-
-export type TrashItem = {
-  id: string
-  type: string
-  title: string
-  trashedAt: string
-  trashedBy: 'owner' | 'muse'
-}
+export type PricePoint = z.infer<typeof pricePointSchema>
+export type FeedItemSummary = z.infer<typeof feedItemSummarySchema>
+export type FeedProduct = z.infer<typeof feedProductSchema>
+export type FeedSource = z.infer<typeof feedSourceSchema>
+export type FeedItemDetail = z.infer<typeof feedItemDetailSchema>
+export type ItemResponse = z.infer<typeof itemResponseSchema>
+export type ItemType = z.infer<typeof itemTypeSchema>
+export type TrashItem = z.infer<typeof trashItemSchema>
