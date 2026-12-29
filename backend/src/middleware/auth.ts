@@ -37,8 +37,8 @@ export async function authMiddleware(
     }
     next()
   } catch (err) {
-    const e = err as { code?: string; message?: string }
-    console.warn('verifyIdToken failed:', e.code ?? e.message)
+    const code = err instanceof Object && 'code' in err ? err.code : undefined
+    console.warn('verifyIdToken failed:', code ?? (err instanceof Error ? err.message : undefined))
     res.status(401).json({ error: 'Invalid token' })
   }
 }

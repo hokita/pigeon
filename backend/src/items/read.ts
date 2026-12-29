@@ -1,11 +1,13 @@
-import {
-  FieldPath,
-  getFirestore,
-  Timestamp,
-  type DocumentData,
-  type Query,
-} from 'firebase-admin/firestore'
+import { FieldPath, getFirestore, Timestamp, type Query } from 'firebase-admin/firestore'
 import type { StoredUi } from '../ui/validate.js'
+import {
+  parseItemDoc,
+  parseObservation,
+  parseStoredUi,
+  parseTypeDoc,
+  parseItemSummaryDoc,
+  type ItemSummaryDoc,
+} from './docs.js'
 import type { PriceChange } from './store.js'
 import { scanForMatches, type ScannedDoc } from './search.js'
 
@@ -72,7 +74,7 @@ export function decodeCursor(value: string): Cursor | null {
   }
 }
 
-function summaryOf(id: string, d: DocumentData): FeedItemSummary {
+function summaryOf(id: string, d: ItemSummaryDoc): FeedItemSummary {
   return {
     id,
     type: d.type,
@@ -80,8 +82,8 @@ function summaryOf(id: string, d: DocumentData): FeedItemSummary {
     summary: d.summary,
     createdAt: iso(d.createdAt),
     publishedAt: d.publishedAt ? iso(d.publishedAt) : null,
-    unread: d.unread === true,
-    products: (d.products ?? []).map((p: DocumentData) => ({
+    unread: d.unread,
+    products: d.products.map((p) => ({
       name: p.name,
       price: p.price,
       ...(p.change && { change: p.change }),
@@ -107,7 +109,7 @@ export async function listItems(opts: {
   if (opts.terms) return searchItems(query, opts.terms, opts.limit)
   const snap = await query.limit(opts.limit + 1).get()
   const docs = snap.docs.slice(0, opts.limit)
-  const items = docs.map((d) => summaryOf(d.id, d.data()))
+  const items = docs.map((d) => summaryOf(d.id, parseItemSummaryDoc(d.data())))
   const last = items[items.length - 1]
   const nextCursor =
     snap.docs.length > opts.limit && last
@@ -128,7 +130,7 @@ async function searchItems(
   }
   const res = await scanForMatches(fetchBatch, terms, limit)
   const items = res.matches.map(({ doc, snippet }) => ({
-    ...summaryOf(doc.id, doc.data),
+    ...summaryOf(doc.id, parseItemSummaryDoc(doc.data)),
     ...(snippet !== undefined && { snippet }),
   }))
   const last = res.lastScanned
@@ -139,11 +141,10 @@ async function searchItems(
 
 export async function listTypes(): Promise<{ type: string; count: number; lastItemAt: string }[]> {
   const snap = await getFirestore().collection('types').orderBy('lastItemAt', 'desc').get()
-  return snap.docs.map((d) => ({
-    type: d.get('type'),
-    count: d.get('count'),
-    lastItemAt: iso(d.get('lastItemAt')),
-  }))
+  return snap.docs.map((snapDoc) => {
+    const d = parseTypeDoc(snapDoc.data())
+    return { type: d.type, count: d.count, lastItemAt: iso(d.lastItemAt) }
+  })
 }
 
 export async function getItem(
@@ -151,22 +152,20 @@ export async function getItem(
 ): Promise<{ item: FeedItemDetail; priceHistories: Record<string, PricePoint[]> } | null> {
   const db = getFirestore()
   const snap = await db.doc(`items/${id}`).get()
-  const d = snap.data()
-  if (!d) return null
-  const products: FeedProduct[] = (d.products ?? []).map((p: DocumentData) => ({
-    ...p,
-    observedAt: iso(p.observedAt),
-  }))
+  const data = snap.data()
+  if (!data) return null
+  const d = parseItemDoc(data)
+  const products: FeedProduct[] = d.products.map((p) => ({ ...p, observedAt: iso(p.observedAt) }))
   const item: FeedItemDetail = {
     ...summaryOf(id, d),
     updatedAt: iso(d.updatedAt),
     content: d.content,
-    ui: d.uiJson ? (JSON.parse(d.uiJson) as StoredUi) : null,
+    ui: d.uiJson ? parseStoredUi(d.uiJson) : null,
     uiStatus: d.uiStatus,
     products,
   }
   const histories = await Promise.all(
-    (d.products ?? []).map(async (p: DocumentData) => {
+    d.products.map(async (p) => {
       const obs = await db
         .collection(`products/${p.productId}/observations`)
         .where('observedAt', '<=', p.observedAt)
@@ -174,9 +173,10 @@ export async function getItem(
         .limit(MAX_HISTORY)
         .get()
       const points = obs.docs
-        .map((o) => ({ observedAt: iso(o.get('observedAt')), price: o.get('price') as number }))
+        .map((o) => parseObservation(o.data()))
+        .map((o) => ({ observedAt: iso(o.observedAt), price: o.price }))
         .reverse()
-      return [p.productId as string, points] as const
+      return [p.productId, points] as const
     })
   )
   return { item, priceHistories: Object.fromEntries(histories) }

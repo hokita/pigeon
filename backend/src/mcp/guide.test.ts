@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { z } from 'zod'
 import { GUIDE_EXAMPLES, uiGuideText } from './guide.js'
 import { validateUiTree } from '../ui/validate.js'
 import { loadFixture } from '../testing/fixtures.js'
@@ -7,18 +8,30 @@ type Node = { _type: string; children?: unknown; [key: string]: unknown }
 
 const examples = Object.entries(GUIDE_EXAMPLES)
 
+const isNode = (value: unknown): value is Node =>
+  typeof value === 'object' && value !== null && '_type' in value && typeof value._type === 'string'
+
 function childrenOf(node: Node): Node[] {
   const c = node.children
-  if (Array.isArray(c)) return c as Node[]
-  if (c && typeof c === 'object') return [c as Node]
-  return []
+  return (Array.isArray(c) ? c : [c]).filter(isNode)
 }
+
+function findNode(list: Node[], matches: (n: Node) => boolean): Node {
+  const found = list.find(matches)
+  if (!found) throw new Error('No matching node')
+  return found
+}
+
+const strings = z.array(z.string())
 
 function nodes(node: Node): Node[] {
   return [node, ...childrenOf(node).flatMap(nodes)]
 }
 
-const rootOf = (tree: { root: unknown }) => tree.root as Node
+function rootOf(tree: { root: unknown }): Node {
+  if (!isNode(tree.root)) throw new Error('Root is not a node')
+  return tree.root
+}
 
 describe('get_ui_guide examples', () => {
   it.each(examples)('the %s example is a valid tree', (_name, tree) => {
@@ -36,7 +49,7 @@ describe('get_ui_guide examples', () => {
 
   it.each(examples)('the %s example does not repeat a tab name inside the tab', (_name, tree) => {
     for (const tabs of nodes(rootOf(tree)).filter((n) => n._type === 'Tabs')) {
-      const names = tabs.tabs as string[]
+      const names = strings.parse(tabs.tabs)
       childrenOf(tabs).forEach((child, i) => {
         for (const n of nodes(child)) {
           expect(n._type === 'Header' && n.text === names[i]).toBe(false)
@@ -53,16 +66,19 @@ describe('get_ui_guide examples', () => {
   it('the digest example has the digest shape', () => {
     const root = rootOf(GUIDE_EXAMPLES.digest)
     const top = childrenOf(root)
-    const table = top.find((n) => n._type === 'Table')!
-    const tabs = top.find((n) => n._type === 'Tabs')!
-    const labels = (table.columns as { label: string }[]).map((c) => c.label)
+    const table = findNode(top, (n) => n._type === 'Table')
+    const tabs = findNode(top, (n) => n._type === 'Tabs')
+    const labels = z
+      .array(z.object({ label: z.string() }))
+      .parse(table.columns)
+      .map((c) => c.label)
     expect(labels).toEqual(expect.arrayContaining(['Category', 'Subject', 'Date', 'Point']))
-    expect((table.rows as unknown[]).length).toBe((tabs.tabs as string[]).length)
+    expect(z.array(z.unknown()).parse(table.rows).length).toBe(strings.parse(tabs.tabs).length)
     expect(childrenOf(tabs).every((c) => c._type === 'Card')).toBe(true)
     expect(top.some((n) => n._type === 'Timeline')).toBe(true)
     expect(top.some((n) => n._type === 'Alert' && n.tone === 'warning')).toBe(true)
-    const take = top.find((n) => n._type === 'Alert' && n.title === "Muse's take")!
-    expect((take.description as string).length).toBeGreaterThanOrEqual(80)
+    const take = findNode(top, (n) => n._type === 'Alert' && n.title === "Muse's take")
+    expect(z.string().parse(take.description).length).toBeGreaterThanOrEqual(80)
     expect(nodes(root).some((n) => n._type === 'Fact')).toBe(true)
   })
 
