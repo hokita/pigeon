@@ -1,5 +1,7 @@
 # pigeon: Generative UI feed for Muse — Design
 
+> Design as of 2026-11-15. Current behaviour is in the [README](../../../README.md). Known differences: search exists (#29), the fallback tree has no `Header`, the feed shows rows rather than cards, there are two panes from 1024 px, and `/trash`, `?unread` and `?q` exist.
+
 Status: draft for the owner's approval (2026-11-15). Requirements: [`docs/spec/2026-11-15-pigeon-spec.md`](../../spec/2026-11-15-pigeon-spec.md). Where this doc and the spec differ, the difference is listed under [Changes from the spec](#changes-from-the-spec).
 
 ## 1. Intent
