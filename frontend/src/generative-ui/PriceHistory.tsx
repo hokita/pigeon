@@ -10,8 +10,7 @@ import { PriceHistoryContext } from './priceHistoryContext'
 import { resolveProduct } from './canonicalUrl'
 import { formatPrice, shortDate } from '../format'
 
-const lib = official as GenerativeUILibrary
-const factOnly: GenerativeUILibrary = { Fact: lib.Fact }
+const factOnly: GenerativeUILibrary = { Fact: official.Fact }
 
 export function PriceHistory({ product, title }: { product: string; title?: string }) {
   const { products, priceHistories } = use(PriceHistoryContext)

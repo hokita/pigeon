@@ -7,9 +7,10 @@ import { Markdown } from './Markdown'
 import { safeImageUrl } from './safeUrl'
 import { PriceHistory } from './PriceHistory'
 import { ALLOWED_TYPES } from './allowedTypes'
+import { objectShape } from './officialSchemas'
 
-const lib = official as GenerativeUILibrary
-const cardShape = (lib.Card.properties as unknown as z.ZodObject).shape
+const lib = official
+const cardShape = objectShape(lib.Card.properties)
 
 const officialTypes = ALLOWED_TYPES.filter(
   (t) => t !== 'Card' && t !== 'Image' && t !== 'Markdown' && t !== 'PriceHistory' && t !== 'Table'
@@ -21,28 +22,26 @@ export const pigeonLibrary: GenerativeUILibrary = {
     ...lib.Card,
     properties: z.strictObject({ title: cardShape.title, padding: cardShape.padding }),
     render: ({ title, padding, children, $status }) =>
-      lib.Card.render({ title, padding, children, $status } as never),
-  } as GenerativeUILibrary[string],
+      lib.Card.render({ title, padding, children, $status }),
+  },
   Table: {
     ...lib.Table,
-    render: (props) => (
-      <div className="overflow-x-auto max-w-full">{lib.Table.render(props as never)}</div>
-    ),
-  } as GenerativeUILibrary[string],
+    render: (props) => <div className="overflow-x-auto max-w-full">{lib.Table.render(props)}</div>,
+  },
   Image: {
     ...lib.Image,
     render: (props) =>
       safeImageUrl(props.src) ? (
-        lib.Image.render(props as never)
+        lib.Image.render(props)
       ) : (
         <span data-aui="image-blocked">{props.alt}</span>
       ),
-  } as GenerativeUILibrary[string],
+  },
   Markdown: {
     ...lib.Markdown,
     streamProperties: false,
     render: ({ value }: { value: string }) => <Markdown value={value} />,
-  } as GenerativeUILibrary[string],
+  },
   PriceHistory: {
     description: "A line chart of one product's price history, drawn from recorded observations.",
     properties: z.strictObject({
@@ -52,5 +51,5 @@ export const pigeonLibrary: GenerativeUILibrary = {
     render: ({ product, title }: { product: string; title?: string }) => (
       <PriceHistory product={product} title={title} />
     ),
-  } as GenerativeUILibrary[string],
+  },
 }

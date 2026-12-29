@@ -1,4 +1,4 @@
-import type { z } from 'zod'
+import { z } from 'zod'
 import type { GenerativeUILibrary } from '@assistant-ui/generative-ui/react'
 import { UI_LIMITS } from './limits'
 
@@ -14,8 +14,8 @@ function withinLimits(root: unknown): boolean {
   let nodes = 0
   let images = 0
   const stack: [unknown, number][] = [[root, 1]]
-  while (stack.length > 0) {
-    const [node, depth] = stack.pop()!
+  for (let entry = stack.pop(); entry; entry = stack.pop()) {
+    const [node, depth] = entry
     if (!isNode(node)) continue
     if (++nodes > UI_LIMITS.maxNodes || depth > UI_LIMITS.maxDepth) return false
     if (typeOf(node) === 'Image' && ++images > UI_LIMITS.maxImages) return false
@@ -25,8 +25,7 @@ function withinLimits(root: unknown): boolean {
 }
 
 function strict(schema: z.ZodType): z.ZodType {
-  const s = schema as z.ZodType & { strict?: () => z.ZodType }
-  return typeof s.strict === 'function' ? s.strict() : schema
+  return schema instanceof z.ZodObject ? schema.strict() : schema
 }
 
 export function guardTree(
