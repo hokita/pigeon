@@ -2,6 +2,7 @@ import {
   getFirestore,
   Timestamp,
   type DocumentData,
+  type DocumentReference,
   type Transaction,
 } from 'firebase-admin/firestore'
 import { parseObservation, parseTypeDoc, type Observation, type StoredProduct } from './docs.js'
@@ -31,6 +32,26 @@ export function productInputFromStored(p: StoredProduct): FeedProductInput {
     ...(p.retailer && { retailer: p.retailer }),
     observedAt: p.observedAt.toDate(),
   }
+}
+
+function writeProduct(
+  tx: Transaction,
+  productRef: DocumentReference,
+  fields: DocumentData | undefined,
+  all: Observation[]
+) {
+  if (all.length === 0) {
+    tx.delete(productRef)
+    return
+  }
+  const byTime = [...all].sort((a, b) => a.observedAt.toMillis() - b.observedAt.toMillis())
+  const last = byTime[byTime.length - 1]
+  tx.set(productRef, {
+    ...fields,
+    lastPrice: last.price,
+    lastObservedAt: last.observedAt,
+    firstObservedAt: byTime[0].observedAt,
+  })
 }
 
 export async function prepareProducts(
@@ -66,19 +87,8 @@ export async function prepareProducts(
         createdAt: observations[i].find((o) => o.itemId === itemId)?.createdAt ?? now,
       }
       const theirs = others.get(pid) ?? []
-      const all = mine ? [...theirs, mine] : theirs
-      if (all.length === 0) {
-        tx.delete(productRef)
-        return
-      }
-      const byTime = [...all].sort((a, b) => a.observedAt.toMillis() - b.observedAt.toMillis())
-      const last = byTime[byTime.length - 1]
-      tx.set(productRef, {
-        ...(p ? productFields(p) : productSnaps[i].data()),
-        lastPrice: last.price,
-        lastObservedAt: last.observedAt,
-        firstObservedAt: byTime[0].observedAt,
-      })
+      const fields = p ? productFields(p) : productSnaps[i].data()
+      writeProduct(tx, productRef, fields, mine ? [...theirs, mine] : theirs)
       if (mine) tx.set(obsRef, mine)
     })
   }

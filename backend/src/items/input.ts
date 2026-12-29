@@ -250,25 +250,17 @@ function checkUi(ui: unknown, products: FeedProductInput[]): UiResult {
     : { status: 'valid', ui: res.ui }
 }
 
-export function parseFeedItemInput(raw: unknown, now: Date): ParseResult {
-  const parsed = inputSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, error: formatIssues(zodIssues(parsed.error)) }
-  const input = parsed.data
+type InputIssue = { path: PropertyKey[]; message: string }
 
-  const extraIssues: { path: PropertyKey[]; message: string }[] = []
-  if (REFUSED_TYPES.includes(input.type)) {
-    extraIssues.push({
-      path: ['type'],
-      message: `"${input.type}" is too general; pick a type for what the item is about, e.g. dev, health, news, price-watch or research`,
-    })
-  }
-  const products = (input.products ?? []).map((p, i): FeedProductInput => {
+function productInputs(
+  raw: NonNullable<RawInput['products']>,
+  now: Date,
+  issues: InputIssue[]
+): FeedProductInput[] {
+  const products = raw.map((p, i): FeedProductInput => {
     const observedAt = p.observedAt ? new Date(p.observedAt) : now
     if (observedAt.getTime() > now.getTime() + CLOCK_SKEW_MS) {
-      extraIssues.push({
-        path: ['products', i, 'observedAt'],
-        message: 'Must not be in the future',
-      })
+      issues.push({ path: ['products', i, 'observedAt'], message: 'Must not be in the future' })
     }
     return {
       name: p.name,
@@ -286,8 +278,24 @@ export function parseFeedItemInput(raw: unknown, now: Date): ParseResult {
   products.forEach((p, i) => {
     const first = products.findIndex((q) => q.productId === p.productId)
     if (first < i)
-      extraIssues.push({ path: ['products', i], message: `Same product as products.${first}` })
+      issues.push({ path: ['products', i], message: `Same product as products.${first}` })
   })
+  return products
+}
+
+export function parseFeedItemInput(raw: unknown, now: Date): ParseResult {
+  const parsed = inputSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: formatIssues(zodIssues(parsed.error)) }
+  const input = parsed.data
+
+  const extraIssues: InputIssue[] = []
+  if (REFUSED_TYPES.includes(input.type)) {
+    extraIssues.push({
+      path: ['type'],
+      message: `"${input.type}" is too general; pick a type for what the item is about, e.g. dev, health, news, price-watch or research`,
+    })
+  }
+  const products = productInputs(input.products ?? [], now, extraIssues)
   if (extraIssues.length > 0) return { ok: false, error: formatIssues(extraIssues) }
 
   const publishedAt = input.publishedAt ? new Date(input.publishedAt) : null

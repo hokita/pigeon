@@ -153,16 +153,8 @@ export const GUIDE_EXAMPLES = {
   },
 } as const
 
-export function uiGuideText(existingTypes: string[]): string {
-  const lib = schemaLibrary()
-  const typesInUse = existingTypes.filter((t) => !REFUSED_TYPES.includes(t))
-  const components = ALLOWED_TYPES.map((t) => `- ${t}: ${lib[t].description}`).join('\n')
+function rules(typesInUse: string[]): string[] {
   return [
-    '# pigeon UI guide (schemaVersion 1)',
-    '',
-    'Send `ui` as { "schemaVersion": 1, "root": <node> }. A node is { "_type": "<Component>", ...props, "children"?: node | node[] | text }. Only Col, Row, Card and Tabs take children; Tabs takes one child per tab.',
-    '',
-    '## Rules',
     "- Never put past prices in a Chart; use PriceHistory with the product's productKey or url — pigeon draws it from recorded observations.",
     "- PriceHistory already shows the product's name, shop, current price and change since the previous check; don't repeat them in a Table or Facts.",
     '- Prices are whole yen (JPY). Send productKey when the page shows a stable product code (SKU, JAN, model number).',
@@ -181,6 +173,20 @@ export function uiGuideText(existingTypes: string[]): string {
     '- Don\'t add inline source lines like "（出典：…）"; pigeon lists content.sources on the page.',
     "- Don't repeat a tab's name as a heading inside it.",
     "- Don't add a Badge that restates a Fact's delta or the title.",
+  ]
+}
+
+export function uiGuideText(existingTypes: string[]): string {
+  const lib = schemaLibrary()
+  const typesInUse = existingTypes.filter((t) => !REFUSED_TYPES.includes(t))
+  const components = ALLOWED_TYPES.map((t) => `- ${t}: ${lib[t].description}`).join('\n')
+  return [
+    '# pigeon UI guide (schemaVersion 1)',
+    '',
+    'Send `ui` as { "schemaVersion": 1, "root": <node> }. A node is { "_type": "<Component>", ...props, "children"?: node | node[] | text }. Only Col, Row, Card and Tabs take children; Tabs takes one child per tab.',
+    '',
+    '## Rules',
+    ...rules(typesInUse),
     '',
     '## Limits',
     `- At most ${UI_LIMITS.maxNodes} nodes, ${UI_LIMITS.maxDepth} levels deep, ${UI_LIMITS.maxImages} images and ${UI_LIMITS.maxBytes} bytes of JSON.`,

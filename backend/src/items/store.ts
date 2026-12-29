@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto'
-import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore'
+import {
+  getFirestore,
+  Timestamp,
+  type DocumentData,
+  type DocumentReference,
+  type Transaction,
+} from 'firebase-admin/firestore'
 import { normalizeTitle, type FeedItemInput, type UiResult } from './input.js'
-import { parseItemDoc, type Observation } from './docs.js'
+import { parseItemDoc, type ItemDoc, type Observation } from './docs.js'
 import { prepareProducts, prepareTypeCount } from './effects.js'
 
 export type SaveStatus = 'created' | 'updated' | 'unchanged'
@@ -26,6 +32,68 @@ function changeFor(obs: Observation[], mine: PricedAt): PriceChange | undefined 
   return { amount, percent: previous.price === 0 ? 0 : round1((amount / previous.price) * 100) }
 }
 
+type PreparedProducts = Awaited<ReturnType<typeof prepareProducts>>
+
+function typeCountChanges(existing: ItemDoc | undefined, input: FeedItemInput, now: Timestamp) {
+  return { remove: existing?.type, add: input.type, lastItemAt: now }
+}
+
+function storedProducts(
+  itemId: string,
+  input: FeedItemInput,
+  products: PreparedProducts
+): DocumentData[] {
+  return input.products.map((p) => {
+    const observedAt = Timestamp.fromDate(p.observedAt)
+    const change = changeFor(products.othersFor(p.productId), {
+      itemId,
+      price: p.price,
+      observedAt,
+    })
+    return {
+      productId: p.productId,
+      ...(p.productKey && { productKey: p.productKey }),
+      name: p.name,
+      url: p.url,
+      canonicalUrl: p.canonicalUrl,
+      price: p.price,
+      ...(p.listPrice !== undefined && { listPrice: p.listPrice }),
+      ...(p.imageUrl && { imageUrl: p.imageUrl }),
+      ...(p.retailer && { retailer: p.retailer }),
+      observedAt,
+      ...(change && { change }),
+    }
+  })
+}
+
+function writeItem(
+  tx: Transaction,
+  itemRef: DocumentReference,
+  item: { input: FeedItemInput; ui: UiResult; products: DocumentData[] },
+  times: { createdAt: Timestamp; now: Timestamp }
+) {
+  const { input, ui, products } = item
+  const storedUi = ui.status === 'valid' ? ui.ui : null
+  tx.set(itemRef, {
+    uiJson: storedUi ? JSON.stringify(storedUi) : null,
+    type: input.type,
+    title: input.title,
+    titleKey: normalizeTitle(input.title),
+    summary: input.summary,
+    content: input.content,
+    products,
+    uiStatus: ui.status,
+    uiSchemaVersion: storedUi ? storedUi.schemaVersion : null,
+    dedupeKey: input.dedupeKey,
+    contentHash: input.contentHash,
+    publishedAt: input.publishedAt ? Timestamp.fromDate(input.publishedAt) : null,
+    createdAt: times.createdAt,
+    updatedAt: times.now,
+    origin: 'mcp',
+    unread: true,
+  })
+}
+
 export async function saveFeedItem(
   input: FeedItemInput,
   ui: UiResult,
@@ -42,55 +110,16 @@ export async function saveFeedItem(
 
     const oldIds = (existing?.products ?? []).map((p) => p.productId)
     const products = await prepareProducts(tx, id, oldIds, input.products, now)
-    const types = await prepareTypeCount(tx, {
-      remove: existing?.type,
-      add: input.type,
-      lastItemAt: now,
-    })
-
-    const itemProducts: DocumentData[] = input.products.map((p) => {
-      const change = changeFor(products.othersFor(p.productId), {
-        itemId: id,
-        price: p.price,
-        observedAt: Timestamp.fromDate(p.observedAt),
-      })
-      return {
-        productId: p.productId,
-        ...(p.productKey && { productKey: p.productKey }),
-        name: p.name,
-        url: p.url,
-        canonicalUrl: p.canonicalUrl,
-        price: p.price,
-        ...(p.listPrice !== undefined && { listPrice: p.listPrice }),
-        ...(p.imageUrl && { imageUrl: p.imageUrl }),
-        ...(p.retailer && { retailer: p.retailer }),
-        observedAt: Timestamp.fromDate(p.observedAt),
-        ...(change && { change }),
-      }
-    })
-
+    const types = await prepareTypeCount(tx, typeCountChanges(existing, input, now))
+    const itemProducts = storedProducts(id, input, products)
     products.commit()
     types.commit()
-
-    const storedUi = ui.status === 'valid' ? ui.ui : null
-    tx.set(itemRef, {
-      uiJson: storedUi ? JSON.stringify(storedUi) : null,
-      type: input.type,
-      title: input.title,
-      titleKey: normalizeTitle(input.title),
-      summary: input.summary,
-      content: input.content,
-      products: itemProducts,
-      uiStatus: ui.status,
-      uiSchemaVersion: storedUi ? storedUi.schemaVersion : null,
-      dedupeKey: input.dedupeKey,
-      contentHash: input.contentHash,
-      publishedAt: input.publishedAt ? Timestamp.fromDate(input.publishedAt) : null,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-      origin: 'mcp',
-      unread: true,
-    })
+    writeItem(
+      tx,
+      itemRef,
+      { input, ui, products: itemProducts },
+      { createdAt: existing?.createdAt ?? now, now }
+    )
     tx.delete(db.doc(`trash/${id}`))
     return existing ? 'updated' : 'created'
   })
