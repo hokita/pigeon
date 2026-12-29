@@ -1,28 +1,7 @@
 import { createHash } from 'node:crypto'
 import { isIP } from 'node:net'
 import { UI_LIMITS } from './ui/limits.js'
-
-const TRACKING_PARAMS: readonly string[] = [
-  'fbclid',
-  'gclid',
-  'gbraid',
-  'wbraid',
-  'dclid',
-  'msclkid',
-  'yclid',
-  'twclid',
-  'ttclid',
-  'igshid',
-  'mc_cid',
-  'mc_eid',
-  '_ga',
-  '_gl',
-  'ref',
-  'ref_src',
-  'ref_url',
-  'referrer',
-  'spm',
-]
+import { TRACKING_PARAMS } from './trackingParams.js'
 
 const tracking = new Set(TRACKING_PARAMS)
 

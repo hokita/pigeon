@@ -1,4 +1,5 @@
-import { ALLOWED_TYPES, schemaLibrary, uiGuideSchema } from '../ui/library.js'
+import { ALLOWED_TYPES } from '../ui/allowedTypes.js'
+import { schemaLibrary, uiGuideSchema } from '../ui/library.js'
 import { REFUSED_TYPES } from '../items/input.js'
 import { UI_LIMITS } from '../ui/limits.js'
 

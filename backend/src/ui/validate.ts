@@ -1,5 +1,6 @@
 import type { z } from 'zod'
-import { ALLOWED_TYPES, CONTAINER_TYPES, propSchema } from './library.js'
+import { ALLOWED_TYPES, CONTAINER_TYPES } from './allowedTypes.js'
+import { propSchema } from './library.js'
 import { MAX_ISSUES, UI_LIMITS } from './limits.js'
 
 type UiChild = UiNode | string | number

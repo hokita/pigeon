@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { validateUiTree } from './validate.js'
-import { ALLOWED_TYPES, uiGuideSchema } from './library.js'
+import { ALLOWED_TYPES } from './allowedTypes.js'
+import { uiGuideSchema } from './library.js'
 import { loadFixture } from '../testing/fixtures.js'
 
 const fullTree = {
