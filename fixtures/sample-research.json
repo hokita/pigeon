@@ -35,11 +35,6 @@
       "gap": 4,
       "children": [
         {
-          "_type": "Header",
-          "text": "Heat pumps for a 40 m² apartment",
-          "size": "xl"
-        },
-        {
           "_type": "Markdown",
           "value": "**Best fit:** a single-zone ductless mini-split. Window units are cheaper but louder; portable units are the least efficient."
         },

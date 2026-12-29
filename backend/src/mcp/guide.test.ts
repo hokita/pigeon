@@ -121,12 +121,17 @@ describe('get_ui_guide examples', () => {
   })
 })
 
+describe('the sample items follow the guide', () => {
+  it.each(['sample-news', 'sample-research', 'sample-price-drop'] as const)(
+    '%s does not open its layout with a Header',
+    (name) => {
+      expect(childrenOf(rootOf(loadFixture(name).ui))[0]._type).not.toBe('Header')
+    }
+  )
+})
+
 describe('the sample price-drop item follows the guide', () => {
   const root = rootOf(loadFixture('sample-price-drop').ui)
-
-  it('does not open with a Header', () => {
-    expect(childrenOf(root)[0]._type).not.toBe('Header')
-  })
 
   it('has no Citation nodes, since the page lists content.sources', () => {
     expect(nodes(root).filter((n) => n._type === 'Citation')).toEqual([])
