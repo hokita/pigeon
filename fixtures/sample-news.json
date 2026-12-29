@@ -34,11 +34,6 @@
       "gap": 4,
       "children": [
         {
-          "_type": "Header",
-          "text": "Small models close the gap",
-          "size": "xl"
-        },
-        {
           "_type": "Markdown",
           "value": "Three labs released small language models this week. **Lumen-7** is the standout: it scores close to last year's frontier models while running on one consumer GPU.\n\nAll numbers below are **self-reported** by the labs."
         },
