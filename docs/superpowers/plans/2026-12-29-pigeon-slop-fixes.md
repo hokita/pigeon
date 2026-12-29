@@ -12,6 +12,8 @@
 
 **Status:** Approved 2026-12-29: core PRs, decisions as recommended; optional not approved.
 
+**Changes during the work (2026-12-29):** K3's Dependabot group is not needed: npm limit 0 by design (security updates only; the daily audit covers the rest). K7 is an addition found during the work: backend test files are never typechecked.
+
 ## Global Constraints
 
 - Red/green TDD: every task writes its failing test first (owner's CLAUDE.md).
@@ -97,7 +99,7 @@ it.each(['sample-news', 'sample-research', 'sample-price-drop'] as const)(
 - Create: `scripts/ui-contract.test.mjs`
 - Modify: `backend/src/ui/library.ts:10`, `backend/src/urls.ts:5-31`, `frontend/src/generative-ui/library.tsx:10-30`, `frontend/src/generative-ui/canonicalUrl.ts:1-25`
 - Modify: `backend/src/items/store.ts:26-33` (clock parameter), `backend/src/items/store.db.test.ts:78,339`, `backend/src/items/read.db.test.ts:13`
-- Modify: `frontend/src/index.css:10-11,37-38`, `e2e/package.json` (firebase-tools 16.0.1), `frontend/package.json` (typescript-eslint 8.75.0), `.github/dependabot.yml`
+- Modify: `frontend/src/index.css:10-11,37-38`, `e2e/package.json` (firebase-tools 16.0.1), `frontend/package.json` (typescript-eslint 8.75.0)
 
 **Interfaces:**
 
@@ -128,7 +130,7 @@ test('both packages strip the same tracking parameters', () =>
 - [ ] **Step 3:** Move each list into its new file and import it where it was; `library.ts`, `library.tsx`, `urls.ts` and `canonicalUrl.ts` keep their exports' names and behaviour.
 - [ ] **Step 4:** `node --test 'scripts/*.test.mjs'` → PASS; `npm test` in both packages → PASS.
 - [ ] **Step 5:** Clock: add the `now` parameter to `saveFeedItem`; in the two db tests replace each `setTimeout` sleep with `saveFeedItem(..., Timestamp.fromMillis(base + n))`, with an increasing `n`. In `read.db.test.ts` `save()`, pass an increasing timestamp. Run `npm run test:db` → PASS.
-- [ ] **Step 6:** Delete `--popover` and `--popover-foreground` (both schemes). Bump the two versions; in `dependabot.yml` put firebase-tools for `/backend` and `/e2e` in one group (`directories:`). Run `npm ci && npm test` in `e2e`, `frontend` and `backend`.
+- [ ] **Step 6:** Delete `--popover` and `--popover-foreground` (both schemes). Bump the two versions. Dependabot group: not needed: npm limit 0 by design. Run `npm ci && npm test` in `e2e`, `frontend` and `backend`.
 - [ ] **Step 7: Commit** per concern: contract test + extraction; clock; tokens and versions.
 
 ### Task K4: Typed boundaries (C1, C2, C3, C4)
@@ -199,6 +201,21 @@ test('both packages strip the same tracking parameters', () =>
 - [ ] **Step 3:** Extract the two helpers from `saveFeedItem`; `npm run test:db` → PASS.
 - [ ] **Step 4:** The max-lines rule (as in K5) on `src/mcp src/items` → no function over 40 lines outside tests.
 - [ ] **Step 5: Commit.**
+
+### Task K7: Typecheck backend tests (addition found during the work)
+
+`backend/tsconfig.json` excludes `**/*.test.ts` and `src/testing/**`, so CI never typechecks backend tests. On 2026-12-29 a typecheck that includes them reports 27 errors, all in `backend/src/items/store.db.test.ts` (for example `Property 'createdAt' does not exist on type '{ ui: any; }'`).
+
+**Files:**
+
+- Create: `backend/tsconfig.test.json` (extends `tsconfig.json`, includes all of `src`, `noEmit`)
+- Modify: `.github/workflows/ci.yml` (backend job: "Type check tests" step running `npx tsc -p tsconfig.test.json`)
+- Modify: `backend/src/items/store.db.test.ts` (typed helpers instead of the untyped `item()` result; no casts)
+
+- [ ] **Step 1: Failing check first:** add `tsconfig.test.json` and the CI step; `npx tsc -p tsconfig.test.json` → 27 errors.
+- [ ] **Step 2:** Fix each error with real types (no `as`, no `!`); run → no errors.
+- [ ] **Step 3:** `npm test`, lint, format:check, knip pass; CI runs `test:db`.
+- [ ] **Step 4: Commit** the check, then the fixes.
 
 ---
 
@@ -327,10 +344,11 @@ Copy (exact): "Moved to Trash." / button "Undo" / button aria-label "Dismiss" / 
 | 9     | K4 typed boundaries                               | —                                | L       |
 | 10    | K6 MCP split                                      | after K3 (both touch `store.ts`) | M       |
 | 11    | O9 read state (if approved)                       | Q3; after K5                     | M       |
+| 12    | K7 typecheck backend tests (addition)             | after K3 (both touch DB tests)   | S       |
 
 The visible fixes go first, because they help the owner now and are small. K5 goes after them, so the large refactor rebases over small changes instead of the reverse.
 
-**Total:** core 30 h (K1 4, K2 2, K3 4, K4 8, K5 8, K6 4); all optional 28 h (O1 4, O2 2, O3 2, O4 2, O5 2, O6 4, O7 4, O8 4, O9 4). About 7½ working days for everything.
+**Total:** core 32 h (K1 4, K2 2, K3 4, K4 8, K5 8, K6 4, K7 2); all optional 28 h (O1 4, O2 2, O3 2, O4 2, O5 2, O6 4, O7 4, O8 4, O9 4). About 7½ working days for everything.
 
 ## Risks
 
