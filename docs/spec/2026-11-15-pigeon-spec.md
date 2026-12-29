@@ -1,5 +1,7 @@
 # pigeon: Generative UI Web Application Integrated with Muse (user's spec, 2026-11-15)
 
+Design: [docs/superpowers/specs/2026-11-15-pigeon-design.md](../superpowers/specs/2026-11-15-pigeon-design.md)
+
 ## 1. Project Overview
 
 I want to build a dedicated web application to view information collected periodically by Muse (Meta's AI assistant app on iPhone; it runs in Meta's cloud).
