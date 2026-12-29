@@ -6,7 +6,7 @@ vi.mock('../../items/store.js', async (orig) => ({
 }))
 
 import { itemIdFor, saveFeedItem } from '../../items/store.js'
-import { MISSING_UI_HINT } from '../server.js'
+import { MISSING_UI_HINT } from './saveFeedItem.js'
 import { FRONTEND, textOf, useMcpServer } from '../../testing/mcpServer.js'
 import { loadFixture } from '../../testing/fixtures.js'
 
