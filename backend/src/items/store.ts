@@ -25,12 +25,12 @@ function changeFor(obs: Observation[], mine: Observation): PriceChange | undefin
 
 export async function saveFeedItem(
   input: FeedItemInput,
-  ui: UiResult
+  ui: UiResult,
+  now: Timestamp = Timestamp.now()
 ): Promise<{ id: string; status: SaveStatus }> {
   const db = getFirestore()
   const id = itemIdFor(input.dedupeKey)
   const itemRef = db.doc(`items/${id}`)
-  const now = Timestamp.now()
 
   const status = await db.runTransaction(async (tx): Promise<SaveStatus> => {
     const existingSnap = await tx.get(itemRef)

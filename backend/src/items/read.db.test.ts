@@ -6,12 +6,13 @@ import { parseFeedItemInput } from './input.js'
 import { loadFixture } from '../testing/fixtures.js'
 import { trashItem } from './trash.js'
 
+let clock = Date.parse('2026-11-20T00:00:00Z')
+const nextSaveTime = () => Timestamp.fromMillis((clock += 1000))
+
 async function save(raw: unknown) {
   const res = parseFeedItemInput(raw, new Date('2026-11-20T00:00:00Z'))
   if (!res.ok) throw new Error(res.error)
-  const saved = await saveFeedItem(res.value, res.ui)
-  await new Promise((r) => setTimeout(r, 3))
-  return saved
+  return saveFeedItem(res.value, res.ui, nextSaveTime())
 }
 
 function priceItem(day: number, price: number) {
