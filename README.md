@@ -82,7 +82,7 @@ python3 .github/scripts/check_action_pins.py .github/workflows                  
 node scripts/node-security.mjs --current "$(node --version)" --index index.json  # deployed Node is not behind a security release
 ```
 
-Each package also has `npm run lint`, `npm run format:check` and `npx tsc --noEmit`. CI runs all of these on pull requests.
+Each package also has `npm run lint`, `npm run format:check` and `npx tsc --noEmit`. CI runs all of these on every push to `main` (and on Dependabot pull requests) and deploys only when they pass.
 
 ## MCP server
 

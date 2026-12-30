@@ -1,13 +1,7 @@
 name: Deploy frontend
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'frontend/**'
-      - 'firebase.json'
-      - '.firebaserc'
-      - '.github/workflows/frontend.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
